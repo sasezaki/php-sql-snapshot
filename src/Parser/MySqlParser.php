@@ -164,9 +164,11 @@ class MySqlParser implements ParserInterface
         // Find AND/OR operators (lowest precedence)
         $andOrIndices = [];
         foreach ($tokens as $index => $token) {
-            if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                in_array(strtoupper((string) ($token['base_expr'] ?? '')), ['AND', 'OR'])) {
-                $andOrIndices[] = ['index' => $index, 'operator' => strtoupper((string) $token['base_expr'])];
+            if (isset($token['expr_type']) && $token['expr_type'] === 'operator') {
+                $baseExpr = $token['base_expr'] ?? '';
+                if (is_string($baseExpr) && in_array(strtoupper($baseExpr), ['AND', 'OR'])) {
+                    $andOrIndices[] = ['index' => $index, 'operator' => strtoupper($baseExpr)];
+                }
             }
         }
 
@@ -190,10 +192,12 @@ class MySqlParser implements ParserInterface
             while (!empty($remainingTokens)) {
                 $nextAndOrIndex = null;
                 foreach ($remainingTokens as $i => $token) {
-                    if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                        strtoupper((string) ($token['base_expr'] ?? '')) === $currentOperator) {
-                        $nextAndOrIndex = $i;
-                        break;
+                    if (isset($token['expr_type']) && $token['expr_type'] === 'operator') {
+                        $baseExpr = $token['base_expr'] ?? '';
+                        if (is_string($baseExpr) && strtoupper($baseExpr) === $currentOperator) {
+                            $nextAndOrIndex = $i;
+                            break;
+                        }
                     }
                 }
 
@@ -218,9 +222,11 @@ class MySqlParser implements ParserInterface
         // Find comparison operators (=, >, <, etc.)
         $comparisonIndices = [];
         foreach ($tokens as $index => $token) {
-            if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                !in_array(strtoupper((string) ($token['base_expr'] ?? '')), ['AND', 'OR'])) {
-                $comparisonIndices[] = ['index' => $index, 'operator' => $token['base_expr']];
+            if (isset($token['expr_type']) && $token['expr_type'] === 'operator') {
+                $baseExpr = $token['base_expr'] ?? '';
+                if (is_string($baseExpr) && !in_array(strtoupper($baseExpr), ['AND', 'OR'])) {
+                    $comparisonIndices[] = ['index' => $index, 'operator' => $baseExpr];
+                }
             }
         }
 

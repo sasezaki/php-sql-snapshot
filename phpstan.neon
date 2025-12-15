@@ -17,9 +17,3 @@ parameters:
         - '#Cannot access offset .* on mixed#'
         - message: '#Parameter .* expects array\|ArrayAccess, mixed given#'
           path: tests/*
-        # Cast mixed to string is acceptable in parsers and normalizer
-        - message: '#Cannot cast mixed to string#'
-          paths:
-              - src/Normalizer/AstNormalizer.php
-              - src/Parser/MySqlParser.php
-              - src/Parser/PostgreSqlParser.php

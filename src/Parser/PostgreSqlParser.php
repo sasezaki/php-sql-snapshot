@@ -389,10 +389,12 @@ class PostgreSqlParser implements ParserInterface
     private function extractConstantValue(array $val): string
     {
         if (isset($val['ival'])) {
-            return (string) $val['ival'];
+            if (is_int($val['ival']) || is_float($val['ival'])) {
+                return (string) $val['ival'];
+            }
         }
-        if (isset($val['str'])) {
-            return is_string($val['str']) ? $val['str'] : (string) $val['str'];
+        if (isset($val['str']) && is_string($val['str'])) {
+            return $val['str'];
         }
 
         return '';
@@ -403,8 +405,8 @@ class PostgreSqlParser implements ParserInterface
      */
     private function extractTableName(array $from): string
     {
-        if (isset($from['relname'])) {
-            return is_string($from['relname']) ? $from['relname'] : (string) $from['relname'];
+        if (isset($from['relname']) && is_string($from['relname'])) {
+            return $from['relname'];
         }
 
         return '';
@@ -415,8 +417,8 @@ class PostgreSqlParser implements ParserInterface
      */
     private function extractOperator(array $name): string
     {
-        if (isset($name[0]['str'])) {
-            return is_string($name[0]['str']) ? $name[0]['str'] : (string) $name[0]['str'];
+        if (isset($name[0]['str']) && is_string($name[0]['str'])) {
+            return $name[0]['str'];
         }
 
         return '';

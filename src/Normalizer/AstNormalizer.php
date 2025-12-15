@@ -191,12 +191,14 @@ class AstNormalizer
 
         // Normalize operator
         if (isset($normalized['operator'])) {
-            $normalized['operator'] = strtoupper(trim((string) $normalized['operator']));
+            $operator = $this->normalizeValue($normalized['operator']);
+            $normalized['operator'] = strtoupper($operator);
         }
 
         // Normalize type
         if (isset($normalized['type'])) {
-            $normalized['type'] = strtolower(trim((string) $normalized['type']));
+            $type = $this->normalizeValue($normalized['type']);
+            $normalized['type'] = strtolower($type);
         }
 
         // Normalize alias
@@ -224,12 +226,28 @@ class AstNormalizer
     private function normalizeValue(mixed $value): string
     {
         // Handle non-string values
-        if ($value === null || $value === false) {
+        if ($value === null) {
             return '';
         }
 
-        if (!is_string($value)) {
+        if (is_string($value)) {
+            // Already a string, continue with normalization
+        } elseif (is_int($value) || is_float($value)) {
             $value = (string) $value;
+        } elseif (is_bool($value)) {
+            $value = $value ? '1' : '';
+        } elseif (is_array($value)) {
+            // Arrays cannot be directly converted to strings
+            return '';
+        } elseif (is_object($value)) {
+            if (method_exists($value, '__toString')) {
+                $value = (string) $value;
+            } else {
+                return '';
+            }
+        } else {
+            // For other types (resources, etc.), return empty string
+            return '';
         }
 
         // Trim whitespace
@@ -257,8 +275,17 @@ class AstNormalizer
      */
     private function isAndOperator(array $node): bool
     {
-        return isset($node['type']) && $node['type'] === 'operator'
-            && isset($node['operator']) && strtoupper((string) $node['operator']) === 'AND';
+        if (!isset($node['type']) || $node['type'] !== 'operator') {
+            return false;
+        }
+
+        if (!isset($node['operator'])) {
+            return false;
+        }
+
+        $operator = $this->normalizeValue($node['operator']);
+
+        return strtoupper($operator) === 'AND';
     }
 
     /**
