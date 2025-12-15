@@ -1,0 +1,15 @@
+parameters:
+    level: max
+    paths:
+        - src
+        - tests
+    excludePaths:
+        - vendor
+    ignoreErrors:
+        # PostgreSQL parser is an optional dependency
+        - '#Unknown class Flow\\PgQuery\\Parser#'
+        - '#Call to method parse\(\) on an unknown class Flow\\PgQuery\\Parser#'
+        # Test files may access mixed array offsets
+        - '#Cannot access offset .* on mixed#'
+        - message: '#Parameter .* expects array\|ArrayAccess, mixed given#'
+          path: tests/*

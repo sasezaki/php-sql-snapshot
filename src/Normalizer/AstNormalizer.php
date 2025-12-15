@@ -1,0 +1,260 @@
+<?php
+
+declare(strict_types=1);
+
+namespace PhpSqlSnapshot\Normalizer;
+
+class AstNormalizer
+{
+    /**
+     * Normalize AST for comparison.
+     *
+     * This method applies the following normalizations:
+     * - Sorts WHERE clause conditions (preserving AND/OR grouping)
+     * - Sorts SELECT clause columns alphabetically
+     * - Normalizes whitespace and case
+     * - Removes formatting differences
+     *
+     * @param array<string, mixed> $ast
+     * @return array<string, mixed>
+     */
+    public function normalize(array $ast): array
+    {
+        $normalized = $ast;
+
+        // Normalize SELECT clause
+        if (isset($normalized['select']) && is_array($normalized['select'])) {
+            $normalized['select'] = $this->normalizeSelectClause($normalized['select']);
+        }
+
+        // Normalize WHERE clause
+        if (isset($normalized['where']) && is_array($normalized['where'])) {
+            $normalized['where'] = $this->normalizeWhereClause($normalized['where']);
+        }
+
+        // Normalize FROM clause
+        if (isset($normalized['from']) && is_array($normalized['from'])) {
+            $normalized['from'] = $this->normalizeFromClause($normalized['from']);
+        }
+
+        // Normalize ORDER BY clause
+        if (isset($normalized['orderBy']) && is_array($normalized['orderBy'])) {
+            $normalized['orderBy'] = $this->normalizeOrderByClause($normalized['orderBy']);
+        }
+
+        // Normalize GROUP BY clause
+        if (isset($normalized['groupBy']) && is_array($normalized['groupBy'])) {
+            $normalized['groupBy'] = $this->normalizeGroupByClause($normalized['groupBy']);
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize SELECT clause by sorting columns.
+     */
+    private function normalizeSelectClause(array $select): array
+    {
+        $normalized = array_map(
+            fn($node) => $this->normalizeNode($node),
+            $select
+        );
+
+        // Sort by normalized value for consistent comparison
+        usort($normalized, function ($a, $b) {
+            return strcmp(
+                $this->normalizeValue($a['value'] ?? ''),
+                $this->normalizeValue($b['value'] ?? '')
+            );
+        });
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize WHERE clause by sorting conditions within AND groups.
+     *
+     * This preserves the logical structure (AND/OR precedence) while
+     * making the order of conditions within the same group consistent.
+     */
+    private function normalizeWhereClause(array $where): array
+    {
+        return array_map(
+            fn($node) => $this->normalizeWhereNode($node),
+            $where
+        );
+    }
+
+    /**
+     * Normalize a WHERE clause node recursively.
+     */
+    private function normalizeWhereNode(array $node): array
+    {
+        $normalized = $this->normalizeNode($node);
+
+        // If this is an AND/OR operator, normalize and sort children
+        if (isset($normalized['children']) && is_array($normalized['children'])) {
+            $normalized['children'] = array_map(
+                fn($child) => $this->normalizeWhereNode($child),
+                $normalized['children']
+            );
+
+            // Sort children within AND groups to make order-independent
+            if ($this->isAndOperator($normalized)) {
+                usort($normalized['children'], function ($a, $b) {
+                    return strcmp(
+                        $this->serializeNode($a),
+                        $this->serializeNode($b)
+                    );
+                });
+            }
+
+            // Sort children of commutative operators (=) to make order-independent
+            if ($this->isCommutativeOperator($normalized)) {
+                usort($normalized['children'], function ($a, $b) {
+                    return strcmp(
+                        $this->serializeNode($a),
+                        $this->serializeNode($b)
+                    );
+                });
+            }
+        }
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize FROM clause.
+     */
+    private function normalizeFromClause(array $from): array
+    {
+        return array_map(
+            fn($node) => $this->normalizeNode($node),
+            $from
+        );
+    }
+
+    /**
+     * Normalize ORDER BY clause.
+     */
+    private function normalizeOrderByClause(array $orderBy): array
+    {
+        return array_map(
+            fn($node) => $this->normalizeNode($node),
+            $orderBy
+        );
+    }
+
+    /**
+     * Normalize GROUP BY clause.
+     */
+    private function normalizeGroupByClause(array $groupBy): array
+    {
+        return array_map(
+            fn($node) => $this->normalizeNode($node),
+            $groupBy
+        );
+    }
+
+    /**
+     * Normalize a single node.
+     */
+    private function normalizeNode(array $node): array
+    {
+        $normalized = $node;
+
+        // Normalize value (trim, lowercase for keywords, etc.)
+        if (isset($normalized['value'])) {
+            $normalized['value'] = $this->normalizeValue($normalized['value']);
+        }
+
+        // Normalize operator
+        if (isset($normalized['operator'])) {
+            $normalized['operator'] = strtoupper(trim($normalized['operator']));
+        }
+
+        // Normalize type
+        if (isset($normalized['type'])) {
+            $normalized['type'] = strtolower(trim($normalized['type']));
+        }
+
+        // Normalize alias
+        if (isset($normalized['alias'])) {
+            $normalized['alias'] = $this->normalizeValue($normalized['alias']);
+        }
+
+        // Recursively normalize children
+        if (isset($normalized['children']) && is_array($normalized['children'])) {
+            $normalized['children'] = array_map(
+                fn($child) => $this->normalizeNode($child),
+                $normalized['children']
+            );
+        }
+
+        // Remove internal metadata fields
+        unset($normalized['_nodeType']);
+
+        return $normalized;
+    }
+
+    /**
+     * Normalize a value (trim, handle whitespace, etc.)
+     */
+    private function normalizeValue(mixed $value): string
+    {
+        // Handle non-string values
+        if ($value === null || $value === false) {
+            return '';
+        }
+
+        if (!is_string($value)) {
+            $value = (string)$value;
+        }
+
+        // Trim whitespace
+        $value = trim($value);
+
+        // Normalize multiple spaces to single space
+        $normalized = preg_replace('/\s+/', ' ', $value);
+        if ($normalized === null) {
+            return $value;
+        }
+        $value = $normalized;
+
+        // Remove quotes around identifiers if they're just simple names
+        if (is_string($value) && preg_match('/^[`"\']([a-zA-Z_][a-zA-Z0-9_]*)[`"\']$/', $value, $matches)) {
+            return $matches[1];
+        }
+
+        return $value;
+    }
+
+    /**
+     * Check if a node represents an AND operator.
+     */
+    private function isAndOperator(array $node): bool
+    {
+        return isset($node['type']) && $node['type'] === 'operator'
+            && isset($node['operator']) && strtoupper($node['operator']) === 'AND';
+    }
+
+    /**
+     * Check if a node represents a commutative operator (=).
+     *
+     * Commutative operators can have their operands swapped without changing meaning.
+     * For example: a = b is the same as b = a
+     */
+    private function isCommutativeOperator(array $node): bool
+    {
+        return isset($node['type']) && $node['type'] === 'operator'
+            && isset($node['operator']) && $node['operator'] === '=';
+    }
+
+    /**
+     * Serialize a node to a string for comparison.
+     */
+    private function serializeNode(array $node): string
+    {
+        return json_encode($node, JSON_THROW_ON_ERROR);
+    }
+}
