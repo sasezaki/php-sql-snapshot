@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Parser;
 
-use PhpSqlSnapshot\Exception\ParseException;
 use PHPSQLParser\PHPSQLParser;
+use PhpSqlSnapshot\Exception\ParseException;
 
 class MySqlParser implements ParserInterface
 {
@@ -127,6 +127,7 @@ class MySqlParser implements ParserInterface
         // PHPSQLParser returns WHERE clause as a flat array
         // We need to convert it to a tree structure
         $tree = $this->buildExpressionTree($where);
+
         return [$tree];
     }
 
@@ -225,6 +226,7 @@ class MySqlParser implements ParserInterface
         // Base case: single token
         if (count($tokens) === 1) {
             $token = $tokens[0];
+
             return [
                 'type' => $this->determineNodeType($token),
                 'value' => $token['base_expr'] ?? '',

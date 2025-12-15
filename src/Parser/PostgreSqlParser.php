@@ -16,7 +16,7 @@ class PostgreSqlParser implements ParserInterface
         if (!extension_loaded('pg_query')) {
             throw new ParseException(
                 'PostgreSQL parser requires the pg_query extension. ' .
-                'Please install it: https://github.com/pganalyze/pg_query_php'
+                'Please install it: https://github.com/pganalyze/pg_query_php',
             );
         }
 
@@ -62,6 +62,7 @@ class PostgreSqlParser implements ParserInterface
                 // Only process getter methods
                 if (str_starts_with($methodName, 'get') && $method->getNumberOfParameters() === 0) {
                     $propertyName = lcfirst(substr($methodName, 3));
+
                     try {
                         $value = $method->invoke($node);
 
@@ -70,8 +71,8 @@ class PostgreSqlParser implements ParserInterface
                                 $result[$propertyName] = $this->convertNodeToArray($value);
                             } elseif (is_array($value)) {
                                 $result[$propertyName] = array_map(
-                                    fn($item) => is_object($item) ? $this->convertNodeToArray($item) : $item,
-                                    $value
+                                    fn ($item) => is_object($item) ? $this->convertNodeToArray($item) : $item,
+                                    $value,
                                 );
                             } else {
                                 $result[$propertyName] = $value;
@@ -280,8 +281,8 @@ class PostgreSqlParser implements ParserInterface
             $node['type'] = 'operator';
             $node['operator'] = $this->extractBoolOperator($expr);
             $node['children'] = array_map(
-                fn($arg) => $this->convertExpression($arg),
-                $expr['args']
+                fn ($arg) => $this->convertExpression($arg),
+                $expr['args'],
             );
         }
 
@@ -326,17 +327,19 @@ class PostgreSqlParser implements ParserInterface
                 $parts[] = $field['str'];
             }
         }
+
         return implode('.', $parts);
     }
 
     private function extractConstantValue(array $val): string
     {
         if (isset($val['ival'])) {
-            return (string)$val['ival'];
+            return (string) $val['ival'];
         }
         if (isset($val['str'])) {
             return $val['str'];
         }
+
         return '';
     }
 
@@ -345,6 +348,7 @@ class PostgreSqlParser implements ParserInterface
         if (isset($from['relname'])) {
             return $from['relname'];
         }
+
         return '';
     }
 
@@ -353,6 +357,7 @@ class PostgreSqlParser implements ParserInterface
         if (isset($name[0]['str'])) {
             return $name[0]['str'];
         }
+
         return '';
     }
 
@@ -366,6 +371,7 @@ class PostgreSqlParser implements ParserInterface
                 default => 'UNKNOWN',
             };
         }
+
         return 'UNKNOWN';
     }
 

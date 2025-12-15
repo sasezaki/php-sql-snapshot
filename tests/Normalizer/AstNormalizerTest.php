@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Tests\Normalizer;
 
-use PHPUnit\Framework\TestCase;
 use PhpSqlSnapshot\Normalizer\AstNormalizer;
+use PHPUnit\Framework\TestCase;
 
 class AstNormalizerTest extends TestCase
 {

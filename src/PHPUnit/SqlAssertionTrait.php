@@ -15,8 +15,11 @@ use PHPUnit\Framework\Assert;
 trait SqlAssertionTrait
 {
     private static ?AstNormalizer $astNormalizer = null;
+
     private static ?AstComparator $astComparator = null;
+
     private static ?MySqlParser $mySqlParser = null;
+
     private static ?PostgreSqlParser $postgreSqlParser = null;
 
     /**
@@ -31,7 +34,7 @@ trait SqlAssertionTrait
         string $expected,
         string $actual,
         string $databaseType = 'mysql',
-        string $message = ''
+        string $message = '',
     ): void {
         $parser = $this->getParser($databaseType);
         $this->performSqlAssertion($expected, $actual, $parser, $message);
@@ -47,7 +50,7 @@ trait SqlAssertionTrait
     protected function assertMySqlEquals(
         string $expected,
         string $actual,
-        string $message = ''
+        string $message = '',
     ): void {
         $this->performSqlAssertion($expected, $actual, $this->getMySqlParser(), $message);
     }
@@ -62,7 +65,7 @@ trait SqlAssertionTrait
     protected function assertPostgreSqlEquals(
         string $expected,
         string $actual,
-        string $message = ''
+        string $message = '',
     ): void {
         $this->performSqlAssertion($expected, $actual, $this->getPostgreSqlParser(), $message);
     }
@@ -74,7 +77,7 @@ trait SqlAssertionTrait
         string $expected,
         string $actual,
         ParserInterface $parser,
-        string $message
+        string $message,
     ): void {
         try {
             // Parse both queries
@@ -100,7 +103,7 @@ trait SqlAssertionTrait
         } catch (ParseException $e) {
             Assert::fail(
                 ($message ? "$message\n" : '') .
-                "Failed to parse SQL query: {$e->getMessage()}"
+                "Failed to parse SQL query: {$e->getMessage()}",
             );
         }
     }
@@ -112,7 +115,7 @@ trait SqlAssertionTrait
         string $userMessage,
         string $expected,
         string $actual,
-        AstComparator $comparator
+        AstComparator $comparator,
     ): string {
         $message = '';
 
@@ -122,9 +125,9 @@ trait SqlAssertionTrait
 
         $message .= "Failed asserting that two SQL queries are semantically equal.\n\n";
         $message .= "Expected SQL:\n";
-        $message .= "  " . $this->formatSql($expected) . "\n\n";
+        $message .= '  ' . $this->formatSql($expected) . "\n\n";
         $message .= "Actual SQL:\n";
-        $message .= "  " . $this->formatSql($actual) . "\n\n";
+        $message .= '  ' . $this->formatSql($actual) . "\n\n";
         $message .= "Differences:\n";
 
         $differences = $comparator->getDifferences();
@@ -159,7 +162,7 @@ trait SqlAssertionTrait
             'mysql' => $this->getMySqlParser(),
             'postgresql', 'postgres', 'pgsql' => $this->getPostgreSqlParser(),
             default => throw new \InvalidArgumentException(
-                "Unsupported database type: $databaseType. Supported types: mysql, postgresql"
+                "Unsupported database type: $databaseType. Supported types: mysql, postgresql",
             ),
         };
     }

@@ -4,8 +4,6 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Comparator;
 
-use PhpSqlSnapshot\Exception\ComparisonException;
-
 class AstComparator
 {
     private array $differences = [];
@@ -21,6 +19,7 @@ class AstComparator
     {
         $this->differences = [];
         $this->compareNodes($expected, $actual, 'root');
+
         return empty($this->differences);
     }
 
@@ -64,15 +63,17 @@ class AstComparator
                 sprintf(
                     'Type mismatch: expected %s, got %s',
                     gettype($expected),
-                    gettype($actual)
-                )
+                    gettype($actual),
+                ),
             );
+
             return;
         }
 
         // Both are arrays
         if (is_array($expected) && is_array($actual)) {
             $this->compareArrays($expected, $actual, $path);
+
             return;
         }
 
@@ -84,8 +85,8 @@ class AstComparator
                     sprintf(
                         'Value mismatch: expected "%s", got "%s"',
                         $this->formatValue($expected),
-                        $this->formatValue($actual)
-                    )
+                        $this->formatValue($actual),
+                    ),
                 );
             }
         }
@@ -106,9 +107,10 @@ class AstComparator
                 sprintf(
                     'Array type mismatch: expected %s array, got %s array',
                     $expectedIsAssoc ? 'associative' : 'sequential',
-                    $actualIsAssoc ? 'associative' : 'sequential'
-                )
+                    $actualIsAssoc ? 'associative' : 'sequential',
+                ),
             );
+
             return;
         }
 
@@ -134,7 +136,7 @@ class AstComparator
         foreach ($missingKeys as $key) {
             $this->addDifference(
                 "$path.$key",
-                sprintf('Missing key: "%s"', $key)
+                sprintf('Missing key: "%s"', $key),
             );
         }
 
@@ -143,7 +145,7 @@ class AstComparator
         foreach ($extraKeys as $key) {
             $this->addDifference(
                 "$path.$key",
-                sprintf('Unexpected key: "%s"', $key)
+                sprintf('Unexpected key: "%s"', $key),
             );
         }
 
@@ -168,8 +170,8 @@ class AstComparator
                 sprintf(
                     'Array length mismatch: expected %d elements, got %d elements',
                     $expectedCount,
-                    $actualCount
-                )
+                    $actualCount,
+                ),
             );
         }
 
@@ -218,7 +220,7 @@ class AstComparator
         }
 
         if (is_numeric($value)) {
-            return (string)$value;
+            return (string) $value;
         }
 
         $encoded = json_encode($value);

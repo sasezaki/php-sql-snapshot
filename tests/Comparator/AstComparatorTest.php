@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Tests\Comparator;
 
-use PHPUnit\Framework\TestCase;
 use PhpSqlSnapshot\Comparator\AstComparator;
+use PHPUnit\Framework\TestCase;
 
 class AstComparatorTest extends TestCase
 {

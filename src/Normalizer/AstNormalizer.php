@@ -56,15 +56,15 @@ class AstNormalizer
     private function normalizeSelectClause(array $select): array
     {
         $normalized = array_map(
-            fn($node) => $this->normalizeNode($node),
-            $select
+            fn ($node) => $this->normalizeNode($node),
+            $select,
         );
 
         // Sort by normalized value for consistent comparison
         usort($normalized, function ($a, $b) {
             return strcmp(
                 $this->normalizeValue($a['value'] ?? ''),
-                $this->normalizeValue($b['value'] ?? '')
+                $this->normalizeValue($b['value'] ?? ''),
             );
         });
 
@@ -80,8 +80,8 @@ class AstNormalizer
     private function normalizeWhereClause(array $where): array
     {
         return array_map(
-            fn($node) => $this->normalizeWhereNode($node),
-            $where
+            fn ($node) => $this->normalizeWhereNode($node),
+            $where,
         );
     }
 
@@ -95,8 +95,8 @@ class AstNormalizer
         // If this is an AND/OR operator, normalize and sort children
         if (isset($normalized['children']) && is_array($normalized['children'])) {
             $normalized['children'] = array_map(
-                fn($child) => $this->normalizeWhereNode($child),
-                $normalized['children']
+                fn ($child) => $this->normalizeWhereNode($child),
+                $normalized['children'],
             );
 
             // Sort children within AND groups to make order-independent
@@ -104,7 +104,7 @@ class AstNormalizer
                 usort($normalized['children'], function ($a, $b) {
                     return strcmp(
                         $this->serializeNode($a),
-                        $this->serializeNode($b)
+                        $this->serializeNode($b),
                     );
                 });
             }
@@ -114,7 +114,7 @@ class AstNormalizer
                 usort($normalized['children'], function ($a, $b) {
                     return strcmp(
                         $this->serializeNode($a),
-                        $this->serializeNode($b)
+                        $this->serializeNode($b),
                     );
                 });
             }
@@ -129,8 +129,8 @@ class AstNormalizer
     private function normalizeFromClause(array $from): array
     {
         return array_map(
-            fn($node) => $this->normalizeNode($node),
-            $from
+            fn ($node) => $this->normalizeNode($node),
+            $from,
         );
     }
 
@@ -140,8 +140,8 @@ class AstNormalizer
     private function normalizeOrderByClause(array $orderBy): array
     {
         return array_map(
-            fn($node) => $this->normalizeNode($node),
-            $orderBy
+            fn ($node) => $this->normalizeNode($node),
+            $orderBy,
         );
     }
 
@@ -151,8 +151,8 @@ class AstNormalizer
     private function normalizeGroupByClause(array $groupBy): array
     {
         return array_map(
-            fn($node) => $this->normalizeNode($node),
-            $groupBy
+            fn ($node) => $this->normalizeNode($node),
+            $groupBy,
         );
     }
 
@@ -186,8 +186,8 @@ class AstNormalizer
         // Recursively normalize children
         if (isset($normalized['children']) && is_array($normalized['children'])) {
             $normalized['children'] = array_map(
-                fn($child) => $this->normalizeNode($child),
-                $normalized['children']
+                fn ($child) => $this->normalizeNode($child),
+                $normalized['children'],
             );
         }
 
@@ -208,7 +208,7 @@ class AstNormalizer
         }
 
         if (!is_string($value)) {
-            $value = (string)$value;
+            $value = (string) $value;
         }
 
         // Trim whitespace
