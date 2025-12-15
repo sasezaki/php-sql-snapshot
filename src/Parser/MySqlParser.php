@@ -33,6 +33,9 @@ class MySqlParser implements ParserInterface
 
     /**
      * Convert PHPSQLParser output to unified AST format.
+     *
+     * @param array<string, mixed> $parsed
+     * @return array<string, mixed>
      */
     private function convertToUnifiedAst(array $parsed): array
     {
@@ -41,7 +44,9 @@ class MySqlParser implements ParserInterface
         // Determine query type
         if (isset($parsed['SELECT'])) {
             $result['type'] = 'SELECT';
-            $result['select'] = $this->convertSelectClause($parsed['SELECT']);
+            if (is_array($parsed['SELECT'])) {
+                $result['select'] = $this->convertSelectClause($parsed['SELECT']);
+            }
         } elseif (isset($parsed['INSERT'])) {
             $result['type'] = 'INSERT';
         } elseif (isset($parsed['UPDATE'])) {
@@ -51,33 +56,37 @@ class MySqlParser implements ParserInterface
         }
 
         // Convert FROM clause
-        if (isset($parsed['FROM'])) {
+        if (isset($parsed['FROM']) && is_array($parsed['FROM'])) {
             $result['from'] = $this->convertFromClause($parsed['FROM']);
         }
 
         // Convert WHERE clause
-        if (isset($parsed['WHERE'])) {
+        if (isset($parsed['WHERE']) && is_array($parsed['WHERE'])) {
             $result['where'] = $this->convertWhereClause($parsed['WHERE']);
         }
 
         // Convert ORDER BY clause
-        if (isset($parsed['ORDER'])) {
+        if (isset($parsed['ORDER']) && is_array($parsed['ORDER'])) {
             $result['orderBy'] = $this->convertOrderByClause($parsed['ORDER']);
         }
 
         // Convert GROUP BY clause
-        if (isset($parsed['GROUP'])) {
+        if (isset($parsed['GROUP']) && is_array($parsed['GROUP'])) {
             $result['groupBy'] = $this->convertGroupByClause($parsed['GROUP']);
         }
 
         // Convert LIMIT clause
-        if (isset($parsed['LIMIT'])) {
+        if (isset($parsed['LIMIT']) && is_array($parsed['LIMIT'])) {
             $result['limit'] = $this->convertLimitClause($parsed['LIMIT']);
         }
 
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $select
+     * @return array<int, array<string, mixed>>
+     */
     private function convertSelectClause(array $select): array
     {
         $result = [];
@@ -102,6 +111,10 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $from
+     * @return array<int, array<string, mixed>>
+     */
     private function convertFromClause(array $from): array
     {
         $result = [];
@@ -122,6 +135,10 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $where
+     * @return array<int, array<string, mixed>>
+     */
     private function convertWhereClause(array $where): array
     {
         // PHPSQLParser returns WHERE clause as a flat array
@@ -133,6 +150,9 @@ class MySqlParser implements ParserInterface
 
     /**
      * Build expression tree from flat array of tokens.
+     *
+     * @param array<int, array<string, mixed>> $tokens
+     * @return array<string, mixed>
      */
     private function buildExpressionTree(array $tokens): array
     {
@@ -145,8 +165,8 @@ class MySqlParser implements ParserInterface
         $andOrIndices = [];
         foreach ($tokens as $index => $token) {
             if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                in_array(strtoupper($token['base_expr'] ?? ''), ['AND', 'OR'])) {
-                $andOrIndices[] = ['index' => $index, 'operator' => strtoupper($token['base_expr'])];
+                in_array(strtoupper((string) ($token['base_expr'] ?? '')), ['AND', 'OR'])) {
+                $andOrIndices[] = ['index' => $index, 'operator' => strtoupper((string) $token['base_expr'])];
             }
         }
 
@@ -171,7 +191,7 @@ class MySqlParser implements ParserInterface
                 $nextAndOrIndex = null;
                 foreach ($remainingTokens as $i => $token) {
                     if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                        strtoupper($token['base_expr'] ?? '') === $currentOperator) {
+                        strtoupper((string) ($token['base_expr'] ?? '')) === $currentOperator) {
                         $nextAndOrIndex = $i;
                         break;
                     }
@@ -199,7 +219,7 @@ class MySqlParser implements ParserInterface
         $comparisonIndices = [];
         foreach ($tokens as $index => $token) {
             if (isset($token['expr_type']) && $token['expr_type'] === 'operator' &&
-                !in_array(strtoupper($token['base_expr'] ?? ''), ['AND', 'OR'])) {
+                !in_array(strtoupper((string) ($token['base_expr'] ?? '')), ['AND', 'OR'])) {
                 $comparisonIndices[] = ['index' => $index, 'operator' => $token['base_expr']];
             }
         }
@@ -233,10 +253,20 @@ class MySqlParser implements ParserInterface
             ];
         }
 
-        // Multiple tokens without operators - just convert them
-        return $this->convertExpressionList($tokens);
+        // Multiple tokens without operators - wrap them in a container
+        $converted = $this->convertExpressionList($tokens);
+
+        return [
+            'type' => 'expression',
+            'value' => '',
+            'children' => $converted,
+        ];
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $orderBy
+     * @return array<int, array<string, mixed>>
+     */
     private function convertOrderByClause(array $orderBy): array
     {
         $result = [];
@@ -254,6 +284,10 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $groupBy
+     * @return array<int, array<string, mixed>>
+     */
     private function convertGroupByClause(array $groupBy): array
     {
         $result = [];
@@ -270,6 +304,10 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $limit
+     * @return array<int, array<string, mixed>>
+     */
     private function convertLimitClause(array $limit): array
     {
         $result = [];
@@ -286,6 +324,10 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $expressions
+     * @return array<int, array<string, mixed>>
+     */
     private function convertExpressionList(array $expressions): array
     {
         $result = [];
@@ -310,11 +352,18 @@ class MySqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $subTree
+     * @return array<int, array<string, mixed>>
+     */
     private function convertSubTree(array $subTree): array
     {
         return $this->convertExpressionList($subTree);
     }
 
+    /**
+     * @param array<string, mixed> $item
+     */
     private function determineNodeType(array $item): string
     {
         if (isset($item['expr_type'])) {

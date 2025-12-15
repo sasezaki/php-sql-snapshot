@@ -6,6 +6,7 @@ namespace PhpSqlSnapshot\Comparator;
 
 class AstComparator
 {
+    /** @var array<int, string> */
     private array $differences = [];
 
     /**
@@ -94,6 +95,9 @@ class AstComparator
 
     /**
      * Compare two arrays.
+     *
+     * @param array<mixed> $expected
+     * @param array<mixed> $actual
      */
     private function compareArrays(array $expected, array $actual, string $path): void
     {
@@ -125,6 +129,9 @@ class AstComparator
 
     /**
      * Compare associative arrays.
+     *
+     * @param array<mixed> $expected
+     * @param array<mixed> $actual
      */
     private function compareAssociativeArrays(array $expected, array $actual, string $path): void
     {
@@ -158,6 +165,9 @@ class AstComparator
 
     /**
      * Compare sequential arrays.
+     *
+     * @param array<mixed> $expected
+     * @param array<mixed> $actual
      */
     private function compareSequentialArrays(array $expected, array $actual, string $path): void
     {
@@ -184,6 +194,8 @@ class AstComparator
 
     /**
      * Check if array is associative.
+     *
+     * @param array<mixed> $array
      */
     private function isAssociativeArray(array $array): bool
     {

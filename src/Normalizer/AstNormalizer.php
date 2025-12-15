@@ -52,6 +52,9 @@ class AstNormalizer
 
     /**
      * Normalize SELECT clause by sorting columns.
+     *
+     * @param array<int, array<string, mixed>> $select
+     * @return array<int, array<string, mixed>>
      */
     private function normalizeSelectClause(array $select): array
     {
@@ -76,6 +79,9 @@ class AstNormalizer
      *
      * This preserves the logical structure (AND/OR precedence) while
      * making the order of conditions within the same group consistent.
+     *
+     * @param array<int, array<string, mixed>> $where
+     * @return array<int, array<string, mixed>>
      */
     private function normalizeWhereClause(array $where): array
     {
@@ -87,6 +93,9 @@ class AstNormalizer
 
     /**
      * Normalize a WHERE clause node recursively.
+     *
+     * @param array<string, mixed> $node
+     * @return array<string, mixed>
      */
     private function normalizeWhereNode(array $node): array
     {
@@ -125,6 +134,9 @@ class AstNormalizer
 
     /**
      * Normalize FROM clause.
+     *
+     * @param array<int, array<string, mixed>> $from
+     * @return array<int, array<string, mixed>>
      */
     private function normalizeFromClause(array $from): array
     {
@@ -136,6 +148,9 @@ class AstNormalizer
 
     /**
      * Normalize ORDER BY clause.
+     *
+     * @param array<int, array<string, mixed>> $orderBy
+     * @return array<int, array<string, mixed>>
      */
     private function normalizeOrderByClause(array $orderBy): array
     {
@@ -147,6 +162,9 @@ class AstNormalizer
 
     /**
      * Normalize GROUP BY clause.
+     *
+     * @param array<int, array<string, mixed>> $groupBy
+     * @return array<int, array<string, mixed>>
      */
     private function normalizeGroupByClause(array $groupBy): array
     {
@@ -158,6 +176,9 @@ class AstNormalizer
 
     /**
      * Normalize a single node.
+     *
+     * @param array<string, mixed> $node
+     * @return array<string, mixed>
      */
     private function normalizeNode(array $node): array
     {
@@ -170,12 +191,12 @@ class AstNormalizer
 
         // Normalize operator
         if (isset($normalized['operator'])) {
-            $normalized['operator'] = strtoupper(trim($normalized['operator']));
+            $normalized['operator'] = strtoupper(trim((string) $normalized['operator']));
         }
 
         // Normalize type
         if (isset($normalized['type'])) {
-            $normalized['type'] = strtolower(trim($normalized['type']));
+            $normalized['type'] = strtolower(trim((string) $normalized['type']));
         }
 
         // Normalize alias
@@ -231,11 +252,13 @@ class AstNormalizer
 
     /**
      * Check if a node represents an AND operator.
+     *
+     * @param array<string, mixed> $node
      */
     private function isAndOperator(array $node): bool
     {
         return isset($node['type']) && $node['type'] === 'operator'
-            && isset($node['operator']) && strtoupper($node['operator']) === 'AND';
+            && isset($node['operator']) && strtoupper((string) $node['operator']) === 'AND';
     }
 
     /**
@@ -243,6 +266,8 @@ class AstNormalizer
      *
      * Commutative operators can have their operands swapped without changing meaning.
      * For example: a = b is the same as b = a
+     *
+     * @param array<string, mixed> $node
      */
     private function isCommutativeOperator(array $node): bool
     {
@@ -252,6 +277,8 @@ class AstNormalizer
 
     /**
      * Serialize a node to a string for comparison.
+     *
+     * @param array<string, mixed> $node
      */
     private function serializeNode(array $node): string
     {

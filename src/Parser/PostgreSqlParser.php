@@ -98,6 +98,9 @@ class PostgreSqlParser implements ParserInterface
 
     /**
      * Convert pg_query AST to unified AST format.
+     *
+     * @param array<string, mixed> $parsed
+     * @return array<string, mixed>
      */
     private function convertToUnifiedAst(array $parsed): array
     {
@@ -120,43 +123,51 @@ class PostgreSqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $stmt
+     * @return array<string, mixed>
+     */
     private function convertSelectStmt(array $stmt): array
     {
         $result = [];
 
         // Convert target list (SELECT clause)
-        if (isset($stmt['targetList'])) {
+        if (isset($stmt['targetList']) && is_array($stmt['targetList'])) {
             $result['select'] = $this->convertTargetList($stmt['targetList']);
         }
 
         // Convert FROM clause
-        if (isset($stmt['fromClause'])) {
+        if (isset($stmt['fromClause']) && is_array($stmt['fromClause'])) {
             $result['from'] = $this->convertFromClause($stmt['fromClause']);
         }
 
         // Convert WHERE clause
-        if (isset($stmt['whereClause'])) {
+        if (isset($stmt['whereClause']) && is_array($stmt['whereClause'])) {
             $result['where'] = $this->convertWhereClause($stmt['whereClause']);
         }
 
         // Convert ORDER BY clause
-        if (isset($stmt['sortClause'])) {
+        if (isset($stmt['sortClause']) && is_array($stmt['sortClause'])) {
             $result['orderBy'] = $this->convertSortClause($stmt['sortClause']);
         }
 
         // Convert GROUP BY clause
-        if (isset($stmt['groupClause'])) {
+        if (isset($stmt['groupClause']) && is_array($stmt['groupClause'])) {
             $result['groupBy'] = $this->convertGroupClause($stmt['groupClause']);
         }
 
         // Convert LIMIT clause
-        if (isset($stmt['limitCount'])) {
+        if (isset($stmt['limitCount']) && is_array($stmt['limitCount'])) {
             $result['limit'] = $this->convertLimitClause($stmt['limitCount']);
         }
 
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $targetList
+     * @return array<int, array<string, mixed>>
+     */
     private function convertTargetList(array $targetList): array
     {
         $result = [];
@@ -171,7 +182,7 @@ class PostgreSqlParser implements ParserInterface
                 $node['alias'] = $target['name'];
             }
 
-            if (isset($target['val'])) {
+            if (isset($target['val']) && is_array($target['val'])) {
                 $node['children'] = [$this->convertExpression($target['val'])];
             }
 
@@ -181,6 +192,10 @@ class PostgreSqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $fromClause
+     * @return array<int, array<string, mixed>>
+     */
     private function convertFromClause(array $fromClause): array
     {
         $result = [];
@@ -201,20 +216,33 @@ class PostgreSqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $whereClause
+     * @return array<int, array<string, mixed>>
+     */
     private function convertWhereClause(array $whereClause): array
     {
         return [$this->convertExpression($whereClause)];
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $sortClause
+     * @return array<int, array<string, mixed>>
+     */
     private function convertSortClause(array $sortClause): array
     {
         $result = [];
 
         foreach ($sortClause as $sort) {
+            $direction = 'ASC';
+            if (isset($sort['sortby_dir']) && is_int($sort['sortby_dir'])) {
+                $direction = $this->convertSortDirection($sort['sortby_dir']);
+            }
+
             $node = [
                 'type' => 'order',
                 'value' => $this->extractValue($sort),
-                'direction' => isset($sort['sortby_dir']) ? $this->convertSortDirection($sort['sortby_dir']) : 'ASC',
+                'direction' => $direction,
             ];
 
             $result[] = $node;
@@ -223,6 +251,10 @@ class PostgreSqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $groupClause
+     * @return array<int, array<string, mixed>>
+     */
     private function convertGroupClause(array $groupClause): array
     {
         $result = [];
@@ -239,6 +271,10 @@ class PostgreSqlParser implements ParserInterface
         return $result;
     }
 
+    /**
+     * @param array<string, mixed> $limitClause
+     * @return array<int, array<string, mixed>>
+     */
     private function convertLimitClause(array $limitClause): array
     {
         return [
@@ -249,25 +285,35 @@ class PostgreSqlParser implements ParserInterface
         ];
     }
 
+    /**
+     * @param array<string, mixed> $expr
+     * @return array<string, mixed>
+     */
     private function convertExpression(array $expr): array
     {
         $nodeType = $expr['_nodeType'] ?? '';
 
+        if (is_string($nodeType)) {
+            $mappedType = $this->mapNodeTypeToUnified($nodeType);
+        } else {
+            $mappedType = 'expression';
+        }
+
         $node = [
-            'type' => $this->mapNodeTypeToUnified($nodeType),
+            'type' => $mappedType,
             'value' => $this->extractValue($expr),
         ];
 
         // Handle operators
-        if ($nodeType === 'A_Expr' && isset($expr['name'])) {
+        if ($nodeType === 'A_Expr' && isset($expr['name']) && is_array($expr['name'])) {
             $node['type'] = 'operator';
             $node['operator'] = $this->extractOperator($expr['name']);
 
             $children = [];
-            if (isset($expr['lexpr'])) {
+            if (isset($expr['lexpr']) && is_array($expr['lexpr'])) {
                 $children[] = $this->convertExpression($expr['lexpr']);
             }
-            if (isset($expr['rexpr'])) {
+            if (isset($expr['rexpr']) && is_array($expr['rexpr'])) {
                 $children[] = $this->convertExpression($expr['rexpr']);
             }
 
@@ -277,11 +323,11 @@ class PostgreSqlParser implements ParserInterface
         }
 
         // Handle boolean expressions (AND, OR)
-        if ($nodeType === 'BoolExpr' && isset($expr['args'])) {
+        if ($nodeType === 'BoolExpr' && isset($expr['args']) && is_array($expr['args'])) {
             $node['type'] = 'operator';
             $node['operator'] = $this->extractBoolOperator($expr);
             $node['children'] = array_map(
-                fn ($arg) => $this->convertExpression($arg),
+                fn ($arg) => is_array($arg) ? $this->convertExpression($arg) : [],
                 $expr['args'],
             );
         }
@@ -300,25 +346,31 @@ class PostgreSqlParser implements ParserInterface
         };
     }
 
+    /**
+     * @param array<string, mixed> $node
+     */
     private function extractValue(array $node): string
     {
         $nodeType = $node['_nodeType'] ?? '';
 
-        if ($nodeType === 'ColumnRef' && isset($node['fields'])) {
+        if ($nodeType === 'ColumnRef' && isset($node['fields']) && is_array($node['fields'])) {
             return $this->extractColumnName($node['fields']);
         }
 
-        if ($nodeType === 'A_Const' && isset($node['val'])) {
+        if ($nodeType === 'A_Const' && isset($node['val']) && is_array($node['val'])) {
             return $this->extractConstantValue($node['val']);
         }
 
-        if (isset($node['val'])) {
+        if (isset($node['val']) && is_array($node['val'])) {
             return $this->extractValue($node['val']);
         }
 
         return '';
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $fields
+     */
     private function extractColumnName(array $fields): string
     {
         $parts = [];
@@ -331,36 +383,48 @@ class PostgreSqlParser implements ParserInterface
         return implode('.', $parts);
     }
 
+    /**
+     * @param array<string, mixed> $val
+     */
     private function extractConstantValue(array $val): string
     {
         if (isset($val['ival'])) {
             return (string) $val['ival'];
         }
         if (isset($val['str'])) {
-            return $val['str'];
+            return is_string($val['str']) ? $val['str'] : (string) $val['str'];
         }
 
         return '';
     }
 
+    /**
+     * @param array<string, mixed> $from
+     */
     private function extractTableName(array $from): string
     {
         if (isset($from['relname'])) {
-            return $from['relname'];
+            return is_string($from['relname']) ? $from['relname'] : (string) $from['relname'];
         }
 
         return '';
     }
 
+    /**
+     * @param array<int, array<string, mixed>> $name
+     */
     private function extractOperator(array $name): string
     {
         if (isset($name[0]['str'])) {
-            return $name[0]['str'];
+            return is_string($name[0]['str']) ? $name[0]['str'] : (string) $name[0]['str'];
         }
 
         return '';
     }
 
+    /**
+     * @param array<string, mixed> $expr
+     */
     private function extractBoolOperator(array $expr): string
     {
         if (isset($expr['boolop'])) {
