@@ -172,11 +172,7 @@ trait SqlAssertionTrait
      */
     private function getMySqlParser(): MySqlParser
     {
-        if (self::$mySqlParser === null) {
-            self::$mySqlParser = new MySqlParser();
-        }
-
-        return self::$mySqlParser;
+        return self::$mySqlParser ??= new MySqlParser();
     }
 
     /**
@@ -184,11 +180,7 @@ trait SqlAssertionTrait
      */
     private function getPostgreSqlParser(): PostgreSqlParser
     {
-        if (self::$postgreSqlParser === null) {
-            self::$postgreSqlParser = new PostgreSqlParser();
-        }
-
-        return self::$postgreSqlParser;
+        return self::$postgreSqlParser ??= new PostgreSqlParser();
     }
 
     /**
@@ -196,11 +188,7 @@ trait SqlAssertionTrait
      */
     private function getAstNormalizer(): AstNormalizer
     {
-        if (self::$astNormalizer === null) {
-            self::$astNormalizer = new AstNormalizer();
-        }
-
-        return self::$astNormalizer;
+        return self::$astNormalizer ??= new AstNormalizer();
     }
 
     /**
@@ -208,10 +196,6 @@ trait SqlAssertionTrait
      */
     private function getAstComparator(): AstComparator
     {
-        if (self::$astComparator === null) {
-            self::$astComparator = new AstComparator();
-        }
-
-        return self::$astComparator;
+        return self::$astComparator ??= new AstComparator();
     }
 }

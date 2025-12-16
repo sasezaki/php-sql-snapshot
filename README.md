@@ -63,7 +63,7 @@ This library parses SQL queries for comparison in automated tests. It is not des
 
 ## Requirements
 
-- PHP 8.1 or higher (tested on 8.1, 8.2, 8.3, 8.4, 8.5)
+- PHP 8.2 or higher (tested on 8.2, 8.3, 8.4, 8.5)
 - PHPUnit 10.0 or higher
 - For PostgreSQL support: `pg_query` PHP extension
 
@@ -80,19 +80,25 @@ composer require --dev php-sql-snapshot/php-sql-snapshot
 For PostgreSQL support, you need to install the `pg_query` PHP extension:
 
 ```bash
-# macOS (with Homebrew)
-brew install libpg_query
-pecl install pg_query
+# Install PIE (PHP Installer for Extensions)
+wget https://github.com/php/pie/releases/latest/download/pie.phar
+chmod +x pie.phar
+sudo mv pie.phar /usr/local/bin/pie
 
+# Install system dependencies
 # Ubuntu/Debian
-sudo apt-get install libpg-query-dev
-pecl install pg_query
+sudo apt-get install libprotobuf-c-dev git make gcc
 
-# Enable the extension in php.ini
-echo "extension=pg_query.so" >> /path/to/php.ini
+# macOS (with Homebrew)
+brew install protobuf-c
+
+# Install pg_query extension via PIE
+pie install flow-php/pg-query-ext
+
+# The extension will be automatically enabled
 ```
 
-For more information, see: https://github.com/pganalyze/pg_query_php
+For more information, see: https://packagist.org/packages/flow-php/pg-query-ext
 
 ## Usage
 
@@ -320,28 +326,32 @@ vendor/bin/phpunit
 To install `pg_query` for local development:
 
 ```bash
-# macOS (with Homebrew)
-brew install libpg_query
-pecl install pg_query
+# Install PIE (if not already installed)
+wget https://github.com/php/pie/releases/latest/download/pie.phar
+chmod +x pie.phar
+sudo mv pie.phar /usr/local/bin/pie
 
+# Install system dependencies
 # Ubuntu/Debian
-sudo apt-get install libpg-query-dev
-pecl install pg_query
+sudo apt-get install libprotobuf-c-dev git make gcc
 
-# Enable the extension
-echo "extension=pg_query.so" >> /path/to/php.ini
+# macOS (with Homebrew)
+brew install protobuf-c
+
+# Install pg_query extension via PIE
+pie install flow-php/pg-query-ext
 ```
 
 ### CI/CD
 
 The GitHub Actions workflow runs tests in a matrix configuration:
 
-- **PHP 8.1, 8.2, 8.3, 8.4, 8.5** × **without pg_query**: MySQL tests only (105 tests, 47 skipped)
-- **PHP 8.1, 8.2, 8.3, 8.4, 8.5** × **with pg_query**: Full test suite including PostgreSQL tests (152 tests, 0 skipped)
+- **PHP 8.2, 8.3, 8.4, 8.5** × **without pg_query**: MySQL tests only (105 tests, 47 skipped)
+- **PHP 8.2, 8.3, 8.4, 8.5** × **with pg_query**: Full test suite including PostgreSQL tests (152 tests, 0 skipped)
 
 This ensures both scenarios are thoroughly tested across all supported PHP versions: with and without the optional PostgreSQL extension.
 
-**Total CI jobs**: 10 (5 PHP versions × 2 configurations) + PHPStan + PHP CS Fixer = 12 jobs
+**Total CI jobs**: 8 (4 PHP versions × 2 configurations) + PHPStan + PHP CS Fixer = 10 jobs
 
 ### Project Structure
 
