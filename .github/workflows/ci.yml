@@ -8,13 +8,18 @@ on:
 
 jobs:
   tests:
-    name: Tests (PHP ${{ matrix.php-version }})
+    name: Tests (PHP ${{ matrix.php-version }}${{ matrix.pg_query && ' + pg_query' || '' }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
         php-version: ['8.1', '8.2', '8.3', '8.4']
+        pg_query: [false]
+        include:
+          # Test with pg_query on PHP 8.3 only
+          - php-version: '8.3'
+            pg_query: true
 
     steps:
       - name: Checkout code
@@ -26,6 +31,31 @@ jobs:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, json
           coverage: none
+
+      - name: Install pg_query extension
+        if: matrix.pg_query
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential libcurl4-openssl-dev git
+
+          # Build and install libpg_query
+          git clone --depth 1 https://github.com/pganalyze/libpg_query.git /tmp/libpg_query
+          cd /tmp/libpg_query
+          make
+          sudo make install
+          sudo ldconfig
+
+          # Build and install pg_query PHP extension
+          git clone --depth 1 https://github.com/pganalyze/pg_query_php.git /tmp/pg_query_php
+          cd /tmp/pg_query_php
+          phpize
+          ./configure
+          make
+          sudo make install
+          echo "extension=pg_query.so" | sudo tee $(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")/pg_query.ini
+
+          # Verify installation
+          php -m | grep pg_query
 
       - name: Validate composer.json and composer.lock
         run: composer validate --strict

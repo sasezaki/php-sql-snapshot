@@ -315,6 +315,32 @@ composer install
 vendor/bin/phpunit
 ```
 
+**Note**: PostgreSQL tests require the `pg_query` extension. Without it, 47 PostgreSQL tests will be skipped, but MySQL tests (105 tests) will run successfully.
+
+To install `pg_query` for local development:
+
+```bash
+# macOS (with Homebrew)
+brew install libpg_query
+pecl install pg_query
+
+# Ubuntu/Debian
+sudo apt-get install libpg-query-dev
+pecl install pg_query
+
+# Enable the extension
+echo "extension=pg_query.so" >> /path/to/php.ini
+```
+
+### CI/CD
+
+The GitHub Actions workflow runs tests in the following configurations:
+
+- **PHP 8.1, 8.2, 8.3, 8.4**: MySQL tests only (without `pg_query`)
+- **PHP 8.3 + pg_query**: Full test suite including PostgreSQL tests
+
+This ensures both scenarios are tested: with and without the optional PostgreSQL extension.
+
 ### Project Structure
 
 ```
