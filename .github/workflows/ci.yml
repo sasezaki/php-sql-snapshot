@@ -14,12 +14,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        php-version: ['8.1', '8.2', '8.3', '8.4']
-        pg_query: [false]
-        include:
-          # Test with pg_query on PHP 8.3 only
-          - php-version: '8.3'
-            pg_query: true
+        php-version: ['8.1', '8.2', '8.3', '8.4', '8.5']
+        pg_query: [false, true]
 
     steps:
       - name: Checkout code
@@ -35,27 +31,43 @@ jobs:
       - name: Install pg_query extension
         if: matrix.pg_query
         run: |
+          set -e  # Exit on error
+
+          # Install dependencies
           sudo apt-get update
           sudo apt-get install -y build-essential libcurl4-openssl-dev git
 
+          # Disable git credential prompts
+          export GIT_TERMINAL_PROMPT=0
+
           # Build and install libpg_query
+          echo "Cloning libpg_query..."
           git clone --depth 1 https://github.com/pganalyze/libpg_query.git /tmp/libpg_query
           cd /tmp/libpg_query
+          echo "Building libpg_query..."
           make
           sudo make install
           sudo ldconfig
 
           # Build and install pg_query PHP extension
-          git clone --depth 1 https://github.com/pganalyze/pg_query_php.git /tmp/pg_query_php
-          cd /tmp/pg_query_php
+          echo "Cloning pg_query_php..."
+          cd /tmp
+          rm -rf pg_query_php
+          git clone --depth 1 https://github.com/pganalyze/pg_query_php.git pg_query_php
+          cd pg_query_php
+          echo "Building pg_query PHP extension..."
           phpize
           ./configure
           make
           sudo make install
+
+          # Enable extension
           echo "extension=pg_query.so" | sudo tee $(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")/pg_query.ini
 
           # Verify installation
+          echo "Verifying pg_query installation..."
           php -m | grep pg_query
+          echo "pg_query installation successful!"
 
       - name: Validate composer.json and composer.lock
         run: composer validate --strict

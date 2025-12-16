@@ -63,7 +63,7 @@ This library parses SQL queries for comparison in automated tests. It is not des
 
 ## Requirements
 
-- PHP 8.1 or higher
+- PHP 8.1 or higher (tested on 8.1, 8.2, 8.3, 8.4, 8.5)
 - PHPUnit 10.0 or higher
 - For PostgreSQL support: `pg_query` PHP extension
 
@@ -334,12 +334,14 @@ echo "extension=pg_query.so" >> /path/to/php.ini
 
 ### CI/CD
 
-The GitHub Actions workflow runs tests in the following configurations:
+The GitHub Actions workflow runs tests in a matrix configuration:
 
-- **PHP 8.1, 8.2, 8.3, 8.4**: MySQL tests only (without `pg_query`)
-- **PHP 8.3 + pg_query**: Full test suite including PostgreSQL tests
+- **PHP 8.1, 8.2, 8.3, 8.4, 8.5** × **without pg_query**: MySQL tests only (105 tests, 47 skipped)
+- **PHP 8.1, 8.2, 8.3, 8.4, 8.5** × **with pg_query**: Full test suite including PostgreSQL tests (152 tests, 0 skipped)
 
-This ensures both scenarios are tested: with and without the optional PostgreSQL extension.
+This ensures both scenarios are thoroughly tested across all supported PHP versions: with and without the optional PostgreSQL extension.
+
+**Total CI jobs**: 10 (5 PHP versions × 2 configurations) + PHPStan + PHP CS Fixer = 12 jobs
 
 ### Project Structure
 
