@@ -6,12 +6,8 @@ parameters:
     excludePaths:
         - vendor
     ignoreErrors:
-        # PostgreSQL parser is an optional dependency
-        - message: '#Property .* has unknown class Flow\\PgQuery\\Parser#'
-          path: src/Parser/PostgreSqlParser.php
-        - message: '#Instantiated class Flow\\PgQuery\\Parser not found#'
-          path: src/Parser/PostgreSqlParser.php
-        - message: '#Call to method parse\(\) on an unknown class Flow\\PgQuery\\Parser#'
+        # pg_query extension functions (optional dependency)
+        - message: '#Function pg_query_parse not found#'
           path: src/Parser/PostgreSqlParser.php
         # Test files may access mixed array offsets and parser can be null
         - '#Cannot access offset .* on mixed#'

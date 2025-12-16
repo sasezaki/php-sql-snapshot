@@ -4,96 +4,58 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Parser;
 
-use Flow\PgQuery\Parser;
 use PhpSqlSnapshot\Exception\ParseException;
 
 class PostgreSqlParser implements ParserInterface
 {
-    private Parser $parser;
-
     public function __construct()
     {
         if (!extension_loaded('pg_query')) {
             throw new ParseException(
                 'PostgreSQL parser requires the pg_query extension. ' .
-                'Please install it: https://github.com/pganalyze/pg_query_php',
+                'Please install it: https://github.com/flow-php/pg-query-ext',
             );
         }
 
-        $this->parser = new Parser();
+        if (!function_exists('pg_query_parse')) {
+            throw new ParseException(
+                'pg_query_parse function not found. Please ensure the pg_query extension is properly installed.',
+            );
+        }
     }
 
     public function parse(string $sql): array
     {
+        if (empty(trim($sql))) {
+            throw new ParseException('SQL query cannot be empty');
+        }
+
         try {
-            $result = $this->parser->parse($sql);
+            // pg_query_parse returns JSON string
+            $jsonResult = pg_query_parse($sql);
 
-            $ast = [];
-            foreach ($result->getStmts() as $stmt) {
-                $node = $stmt->getStmt();
-                $ast[] = $this->convertNodeToArray($node);
-            }
-
-            if (empty($ast)) {
+            if ($jsonResult === false) {
                 throw new ParseException("Failed to parse PostgreSQL query: {$sql}");
             }
 
-            return $this->convertToUnifiedAst($ast[0]);
+            $parsed = json_decode($jsonResult, true);
+
+            if (!is_array($parsed) || !isset($parsed['stmts']) || !is_array($parsed['stmts']) || empty($parsed['stmts'])) {
+                throw new ParseException("Invalid parse result for PostgreSQL query: {$sql}");
+            }
+
+            // Get the first statement
+            $firstStmt = $parsed['stmts'][0] ?? null;
+            if (!is_array($firstStmt) || !isset($firstStmt['stmt']) || !is_array($firstStmt['stmt'])) {
+                throw new ParseException("No statement found in PostgreSQL query: {$sql}");
+            }
+
+            return $this->convertToUnifiedAst($firstStmt['stmt']);
+        } catch (ParseException $e) {
+            throw $e;
         } catch (\Exception $e) {
             throw new ParseException("Failed to parse PostgreSQL query: {$e->getMessage()}", 0, $e);
         }
-    }
-
-    /**
-     * Convert pg_query node to array recursively.
-     *
-     * @param mixed $node
-     * @return array<string, mixed>
-     */
-    private function convertNodeToArray(mixed $node): array
-    {
-        if (is_object($node)) {
-            $result = [];
-            $reflection = new \ReflectionObject($node);
-
-            foreach ($reflection->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
-                $methodName = $method->getName();
-
-                // Only process getter methods
-                if (str_starts_with($methodName, 'get') && $method->getNumberOfParameters() === 0) {
-                    $propertyName = lcfirst(substr($methodName, 3));
-
-                    try {
-                        $value = $method->invoke($node);
-
-                        if ($value !== null) {
-                            if (is_object($value)) {
-                                $result[$propertyName] = $this->convertNodeToArray($value);
-                            } elseif (is_array($value)) {
-                                $result[$propertyName] = array_map(
-                                    fn ($item) => is_object($item) ? $this->convertNodeToArray($item) : $item,
-                                    $value,
-                                );
-                            } else {
-                                $result[$propertyName] = $value;
-                            }
-                        }
-                    } catch (\Exception $e) {
-                        // Skip methods that throw exceptions
-                        continue;
-                    }
-                }
-            }
-
-            // Get class name for type identification
-            $className = get_class($node);
-            $shortClassName = substr($className, strrpos($className, '\\') + 1);
-            $result['_nodeType'] = $shortClassName;
-
-            return $result;
-        }
-
-        return is_array($node) ? $node : ['value' => $node];
     }
 
     /**
@@ -106,17 +68,26 @@ class PostgreSqlParser implements ParserInterface
     {
         $result = [];
 
-        // Determine query type based on node type
-        $nodeType = $parsed['_nodeType'] ?? '';
+        // pg_query_parse returns format like: {"SelectStmt": {...}}
+        // Extract the statement type and data
+        $stmtType = array_key_first($parsed);
+        if ($stmtType === null) {
+            return $result;
+        }
 
-        if ($nodeType === 'SelectStmt') {
+        $stmtData = $parsed[$stmtType] ?? null;
+        if (!is_array($stmtData)) {
+            return $result;
+        }
+
+        if ($stmtType === 'SelectStmt') {
             $result['type'] = 'SELECT';
-            $result = array_merge($result, $this->convertSelectStmt($parsed));
-        } elseif ($nodeType === 'InsertStmt') {
+            $result = array_merge($result, $this->convertSelectStmt($stmtData));
+        } elseif ($stmtType === 'InsertStmt') {
             $result['type'] = 'INSERT';
-        } elseif ($nodeType === 'UpdateStmt') {
+        } elseif ($stmtType === 'UpdateStmt') {
             $result['type'] = 'UPDATE';
-        } elseif ($nodeType === 'DeleteStmt') {
+        } elseif ($stmtType === 'DeleteStmt') {
             $result['type'] = 'DELETE';
         }
 
