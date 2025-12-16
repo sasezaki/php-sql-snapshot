@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 namespace PhpSqlSnapshot\Exception;
 
-use Exception;
+use RuntimeException;
 
-class ParseException extends Exception
+class ParseException extends RuntimeException
 {
 }

@@ -51,6 +51,16 @@ class MyDatabaseTest extends TestCase
 - **PHPUnit Native**: Works seamlessly with PHPUnit assertions
 - **Clear Error Messages**: Detailed diff output when queries don't match
 
+## ⚠️ Security Warning
+
+**This library is designed for TESTING PURPOSES ONLY.**
+
+- **DO NOT** use it to validate or sanitize user input in production code
+- **DO NOT** use it as a SQL injection防 prevention mechanism
+- **DO NOT** pass untrusted user input directly to the parsers
+
+This library parses SQL queries for comparison in automated tests. It is not designed for security-critical operations.
+
 ## Requirements
 
 - PHP 8.1 or higher
@@ -200,6 +210,64 @@ The library normalizes the following aspects of SQL queries:
 - **JOIN Clauses**: Currently, JOIN order is preserved (not normalized).
 - **Subqueries**: Subqueries are compared recursively with the same normalization rules.
 
+## Complex Examples
+
+### Multi-Condition Queries
+
+```php
+// These queries are considered equal
+$expected = "SELECT u.id, u.name, u.email
+             FROM users u
+             WHERE u.active = 1
+             AND u.age >= 18
+             AND u.role = 'admin'
+             ORDER BY u.name ASC";
+
+$actual = "SELECT u.email, u.id, u.name
+           FROM users u
+           WHERE u.role = 'admin'
+           AND u.active = 1
+           AND u.age >= 18
+           ORDER BY u.name";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+```
+
+### Queries with Functions
+
+```php
+// Aggregate functions - column order doesn't matter
+$expected = "SELECT COUNT(*), MAX(age), MIN(age), AVG(score) FROM users";
+$actual   = "SELECT AVG(score), MIN(age), MAX(age), COUNT(*) FROM users";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+```
+
+### Complex WHERE with AND/OR
+
+```php
+// AND conditions are reordered, but OR conditions are preserved
+$expected = "SELECT id FROM users
+             WHERE active = 1
+             AND (role = 'admin' OR role = 'editor')";
+
+$actual = "SELECT id FROM users
+           WHERE (role = 'admin' OR role = 'editor')
+           AND active = 1";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+```
+
+### Queries That Should Fail
+
+```php
+// Different values - should NOT match
+$expected = "SELECT id FROM users WHERE age > 18";
+$actual   = "SELECT id FROM users WHERE age > 21";
+
+$this->assertMySqlEquals($expected, $actual); // ❌ FAILS with clear diff
+```
+
 ## Error Messages
 
 When queries don't match, you get detailed error messages:
@@ -221,10 +289,13 @@ Differences:
 
 Current limitations (may be addressed in future versions):
 
+- **OR Condition Ordering**: Conditions within OR clauses are NOT reordered (by design, as OR precedence matters)
+- **GROUP BY Ordering**: GROUP BY column order is preserved (not normalized)
 - **Complex Expressions**: Very complex expressions may not normalize perfectly
 - **Database-Specific Syntax**: Each parser supports only its database's syntax
 - **JOIN Normalization**: JOIN order is not currently normalized
 - **Function Calls**: Function call normalization is basic
+- **Subquery Handling**: Subqueries have limited normalization support
 
 ## Architecture
 

@@ -6,6 +6,9 @@ namespace PhpSqlSnapshot\Normalizer;
 
 class AstNormalizer
 {
+    /** @var array<string, string> */
+    private array $valueCache = [];
+
     /**
      * Normalize AST for comparison.
      *
@@ -63,15 +66,20 @@ class AstNormalizer
             $select,
         );
 
-        // Sort by normalized value for consistent comparison
-        usort($normalized, function ($a, $b) {
-            return strcmp(
-                $this->normalizeValue($a['value'] ?? ''),
-                $this->normalizeValue($b['value'] ?? ''),
-            );
-        });
+        // Pre-compute normalized values to avoid repeated normalization during sort
+        $normalizedWithKeys = [];
+        foreach ($normalized as $key => $node) {
+            $normalizedWithKeys[$key] = [
+                'node' => $node,
+                'sortKey' => $this->normalizeValue($node['value'] ?? ''),
+            ];
+        }
 
-        return $normalized;
+        // Sort by precomputed normalized value for consistent comparison
+        usort($normalizedWithKeys, fn ($a, $b) => strcmp($a['sortKey'], $b['sortKey']));
+
+        // Extract just the nodes
+        return array_map(fn ($item) => $item['node'], $normalizedWithKeys);
     }
 
     /**
@@ -222,6 +230,8 @@ class AstNormalizer
 
     /**
      * Normalize a value (trim, handle whitespace, etc.)
+     *
+     * Uses memoization to cache normalized values for better performance.
      */
     private function normalizeValue(mixed $value): string
     {
@@ -230,18 +240,20 @@ class AstNormalizer
             return '';
         }
 
+        // Convert to string first
+        $stringValue = '';
         if (is_string($value)) {
-            // Already a string, continue with normalization
+            $stringValue = $value;
         } elseif (is_int($value) || is_float($value)) {
-            $value = (string) $value;
+            $stringValue = (string) $value;
         } elseif (is_bool($value)) {
-            $value = $value ? '1' : '';
+            $stringValue = $value ? '1' : '';
         } elseif (is_array($value)) {
             // Arrays cannot be directly converted to strings
             return '';
         } elseif (is_object($value)) {
             if (method_exists($value, '__toString')) {
-                $value = (string) $value;
+                $stringValue = (string) $value;
             } else {
                 return '';
             }
@@ -250,22 +262,29 @@ class AstNormalizer
             return '';
         }
 
+        // Check cache first
+        if (isset($this->valueCache[$stringValue])) {
+            return $this->valueCache[$stringValue];
+        }
+
         // Trim whitespace
-        $value = trim($value);
+        $result = trim($stringValue);
 
         // Normalize multiple spaces to single space
-        $normalized = preg_replace('/\s+/', ' ', $value);
-        if ($normalized === null) {
-            return $value;
+        $normalized = preg_replace('/\s+/', ' ', $result);
+        if ($normalized !== null) {
+            $result = $normalized;
         }
-        $value = $normalized;
 
         // Remove quotes around identifiers if they're just simple names
-        if (is_string($value) && preg_match('/^[`"\']([a-zA-Z_][a-zA-Z0-9_]*)[`"\']$/', $value, $matches)) {
-            return $matches[1];
+        if (preg_match('/^[`"\']([a-zA-Z_][a-zA-Z0-9_]*)[`"\']$/', $result, $matches)) {
+            $result = $matches[1];
         }
 
-        return $value;
+        // Cache the result
+        $this->valueCache[$stringValue] = $result;
+
+        return $result;
     }
 
     /**

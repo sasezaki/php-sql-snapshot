@@ -424,6 +424,18 @@ class PostgreSqlParser implements ParserInterface
         return '';
     }
 
+    // PostgreSQL bool operator constants (from libpg_query)
+    private const BOOLOP_AND = 0;
+
+    private const BOOLOP_OR = 1;
+
+    private const BOOLOP_NOT = 2;
+
+    // PostgreSQL sort direction constants (from libpg_query)
+    private const SORTBY_ASC = 0;
+
+    private const SORTBY_DESC = 1;
+
     /**
      * @param array<string, mixed> $expr
      */
@@ -431,9 +443,9 @@ class PostgreSqlParser implements ParserInterface
     {
         if (isset($expr['boolop'])) {
             return match ($expr['boolop']) {
-                0 => 'AND',
-                1 => 'OR',
-                2 => 'NOT',
+                self::BOOLOP_AND => 'AND',
+                self::BOOLOP_OR => 'OR',
+                self::BOOLOP_NOT => 'NOT',
                 default => 'UNKNOWN',
             };
         }
@@ -444,8 +456,8 @@ class PostgreSqlParser implements ParserInterface
     private function convertSortDirection(int $direction): string
     {
         return match ($direction) {
-            0 => 'ASC',
-            1 => 'DESC',
+            self::SORTBY_ASC => 'ASC',
+            self::SORTBY_DESC => 'DESC',
             default => 'ASC',
         };
     }
