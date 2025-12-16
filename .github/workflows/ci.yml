@@ -8,14 +8,13 @@ on:
 
 jobs:
   tests:
-    name: Tests (PHP ${{ matrix.php-version }}${{ matrix.pg_query && ' + pg_query' || '' }})
+    name: Tests (PHP ${{ matrix.php-version }})
     runs-on: ubuntu-latest
 
     strategy:
       fail-fast: false
       matrix:
         php-version: ['8.2', '8.3', '8.4', '8.5']
-        pg_query: [false, true]
 
     steps:
       - name: Checkout code
@@ -27,42 +26,6 @@ jobs:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, json
           coverage: none
-
-      - name: Install pg_query extension
-        if: matrix.pg_query
-        run: |
-          set -e
-
-          # Install system dependencies for pg_query extension
-          echo "Installing system dependencies..."
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq libprotobuf-c-dev git make gcc
-
-          # Clone pg_query extension repository
-          echo "Cloning flow-php/pg-query-ext..."
-          git clone --depth 1 https://github.com/flow-php/pg-query-ext.git /tmp/pg-query-ext
-
-          # Build extension (this will also download and build libpg_query)
-          echo "Building pg_query extension..."
-          cd /tmp/pg-query-ext
-          make build
-
-          # Install extension
-          echo "Installing pg_query extension..."
-          sudo make install
-
-          # Enable extension
-          echo "Enabling extension..."
-          PHP_INI_DIR=$(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")
-          echo "extension=pg_query.so" | sudo tee "${PHP_INI_DIR}/pg_query.ini" > /dev/null
-
-          # Verify installation
-          echo "Verifying installation..."
-          php -m | grep -q pg_query && echo "✓ pg_query extension loaded successfully!" || (echo "✗ Failed to load pg_query" && exit 1)
-
-          # Check available classes
-          echo "Checking available classes..."
-          php -r "if (class_exists('Flow\\PgQuery\\Parser')) { echo '✓ Flow\\PgQuery\\Parser class is available\n'; } else { echo '✗ Flow\\PgQuery\\Parser class not found\n'; exit(1); }"
 
       - name: Validate composer.json and composer.lock
         run: composer validate --strict

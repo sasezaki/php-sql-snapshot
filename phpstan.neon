@@ -6,10 +6,7 @@ parameters:
     excludePaths:
         - vendor
     ignoreErrors:
-        # pg_query extension functions (optional dependency)
-        - message: '#Function pg_query_parse not found#'
-          path: src/Parser/PostgreSqlParser.php
-        # Test files may access mixed array offsets and parser can be null
+        # Test files may access mixed array offsets
         - '#Cannot access offset .* on mixed#'
         - message: '#Parameter .* expects array\|ArrayAccess, mixed given#'
           path: tests/*
@@ -19,4 +16,3 @@ parameters:
               - tests/Parser/PostgreSqlParserTest.php
         - message: '#Cannot call method parse\(\) on .*\|null#'
           path: tests/Parser/PostgreSqlParserTest.php
-          identifier: method.nonObject

@@ -65,7 +65,6 @@ This library parses SQL queries for comparison in automated tests. It is not des
 
 - PHP 8.2 or higher (tested on 8.2, 8.3, 8.4, 8.5)
 - PHPUnit 10.0 or higher
-- For PostgreSQL support: `pg_query` PHP extension
 
 ## Installation
 
@@ -74,30 +73,6 @@ Install via Composer:
 ```bash
 composer require --dev php-sql-snapshot/php-sql-snapshot
 ```
-
-### PostgreSQL Support
-
-For PostgreSQL support, you need to install the `pg_query` PHP extension:
-
-```bash
-# Install system dependencies
-# Ubuntu/Debian
-sudo apt-get install libprotobuf-c-dev git make gcc
-
-# macOS (with Homebrew)
-brew install protobuf-c
-
-# Clone and build pg_query extension
-git clone https://github.com/flow-php/pg-query-ext.git
-cd pg-query-ext
-make build
-sudo make install
-
-# Enable the extension in php.ini
-echo "extension=pg_query.so" >> /path/to/php.ini
-```
-
-For more information, see: https://github.com/flow-php/pg-query-ext
 
 ## Usage
 
@@ -304,12 +279,12 @@ Current limitations (may be addressed in future versions):
 
 ## Architecture
 
-The library uses a hybrid approach:
+The library uses `greenlion/php-sql-parser` for both MySQL and PostgreSQL:
 
-- **MySQL**: Uses `greenlion/php-sql-parser` (pure PHP, no extensions required)
-- **PostgreSQL**: Uses `flow-php/pg-query` (requires `pg_query` C extension)
-
-Both parsers are wrapped to provide a unified AST format, which is then normalized and compared.
+- **Pure PHP**: No C extensions required
+- **Standard SQL**: Supports ANSI SQL syntax used by both MySQL and PostgreSQL
+- **Unified AST**: Both parsers are wrapped to provide a consistent AST format
+- **Normalization**: AST is normalized before comparison to ignore formatting differences
 
 ## Development
 
@@ -320,38 +295,15 @@ composer install
 vendor/bin/phpunit
 ```
 
-**Note**: PostgreSQL tests require the `pg_query` extension. Without it, 47 PostgreSQL tests will be skipped, but MySQL tests (105 tests) will run successfully.
-
-To install `pg_query` for local development:
-
-```bash
-# Install system dependencies
-# Ubuntu/Debian
-sudo apt-get install libprotobuf-c-dev git make gcc
-
-# macOS (with Homebrew)
-brew install protobuf-c
-
-# Clone and build pg_query extension
-git clone https://github.com/flow-php/pg-query-ext.git
-cd pg-query-ext
-make build
-sudo make install
-
-# Enable the extension
-echo "extension=pg_query.so" >> $(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")/pg_query.ini
-```
-
 ### CI/CD
 
-The GitHub Actions workflow runs tests in a matrix configuration:
+The GitHub Actions workflow runs tests across multiple PHP versions:
 
-- **PHP 8.2, 8.3, 8.4, 8.5** × **without pg_query**: MySQL tests only (105 tests, 47 skipped)
-- **PHP 8.2, 8.3, 8.4, 8.5** × **with pg_query**: Full test suite including PostgreSQL tests (152 tests, 0 skipped)
+- **PHP 8.2, 8.3, 8.4, 8.5**: Full test suite including both MySQL and PostgreSQL tests (152 tests)
 
-This ensures both scenarios are thoroughly tested across all supported PHP versions: with and without the optional PostgreSQL extension.
+This ensures the library works correctly across all supported PHP versions.
 
-**Total CI jobs**: 8 (4 PHP versions × 2 configurations) + PHPStan + PHP CS Fixer = 10 jobs
+**Total CI jobs**: 4 (PHP versions) + PHPStan + PHP CS Fixer = 6 jobs
 
 ### Project Structure
 
@@ -377,8 +329,7 @@ MIT License
 ## Credits
 
 This library uses:
-- [greenlion/php-sql-parser](https://github.com/greenlion/PHP-SQL-Parser) for MySQL parsing
-- [flow-php/pg-query](https://packagist.org/packages/flow-php/pg-query) for PostgreSQL parsing
+- [greenlion/php-sql-parser](https://github.com/greenlion/PHP-SQL-Parser) for SQL parsing (MySQL and PostgreSQL)
 - [PHPUnit](https://phpunit.de/) for testing framework integration
 
 ## Related Projects
