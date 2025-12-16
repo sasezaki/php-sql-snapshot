@@ -19,7 +19,6 @@
         "friendsofphp/php-cs-fixer": "^3.40"
     },
     "suggest": {
-        "flow-php/pg-query": "Required for PostgreSQL support (along with pg_query extension)",
         "ext-pg_query": "Required for PostgreSQL support"
     },
     "autoload": {

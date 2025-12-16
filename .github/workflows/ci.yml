@@ -60,6 +60,10 @@ jobs:
           echo "Verifying installation..."
           php -m | grep -q pg_query && echo "✓ pg_query extension loaded successfully!" || (echo "✗ Failed to load pg_query" && exit 1)
 
+          # Check available classes
+          echo "Checking available classes..."
+          php -r "if (class_exists('Flow\\PgQuery\\Parser')) { echo '✓ Flow\\PgQuery\\Parser class is available\n'; } else { echo '✗ Flow\\PgQuery\\Parser class not found\n'; exit(1); }"
+
       - name: Validate composer.json and composer.lock
         run: composer validate --strict
 
