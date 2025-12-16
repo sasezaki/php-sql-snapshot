@@ -34,40 +34,40 @@ jobs:
           set -e  # Exit on error
 
           # Install dependencies
-          sudo apt-get update
-          sudo apt-get install -y build-essential libcurl4-openssl-dev git
+          echo "Installing dependencies..."
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq build-essential libcurl4-openssl-dev git
 
-          # Disable git credential prompts
-          export GIT_TERMINAL_PROMPT=0
+          # Configure git to use GitHub Actions authentication
+          git config --global url."https://github.com/".insteadOf git://github.com/
 
           # Build and install libpg_query
-          echo "Cloning libpg_query..."
+          echo "==> Building libpg_query..."
           git clone --depth 1 https://github.com/pganalyze/libpg_query.git /tmp/libpg_query
           cd /tmp/libpg_query
-          echo "Building libpg_query..."
-          make
+          make -s
           sudo make install
           sudo ldconfig
+          echo "✓ libpg_query installed"
 
           # Build and install pg_query PHP extension
-          echo "Cloning pg_query_php..."
-          cd /tmp
-          rm -rf pg_query_php
-          git clone --depth 1 https://github.com/pganalyze/pg_query_php.git pg_query_php
-          cd pg_query_php
-          echo "Building pg_query PHP extension..."
+          echo "==> Building pg_query PHP extension..."
+          git clone --depth 1 https://github.com/pganalyze/pg_query_php.git /tmp/pg_query_php
+          cd /tmp/pg_query_php
           phpize
-          ./configure
-          make
+          ./configure --quiet
+          make -s
           sudo make install
+          echo "✓ pg_query extension built"
 
           # Enable extension
-          echo "extension=pg_query.so" | sudo tee $(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")/pg_query.ini
+          echo "==> Enabling extension..."
+          PHP_INI_DIR=$(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")
+          echo "extension=pg_query.so" | sudo tee "${PHP_INI_DIR}/pg_query.ini" > /dev/null
 
           # Verify installation
-          echo "Verifying pg_query installation..."
-          php -m | grep pg_query
-          echo "pg_query installation successful!"
+          echo "==> Verifying installation..."
+          php -m | grep -q pg_query && echo "✓ pg_query extension loaded successfully!" || (echo "✗ Failed to load pg_query" && exit 1)
 
       - name: Validate composer.json and composer.lock
         run: composer validate --strict
