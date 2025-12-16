@@ -80,11 +80,6 @@ composer require --dev php-sql-snapshot/php-sql-snapshot
 For PostgreSQL support, you need to install the `pg_query` PHP extension:
 
 ```bash
-# Install PIE (PHP Installer for Extensions)
-wget https://github.com/php/pie/releases/latest/download/pie.phar
-chmod +x pie.phar
-sudo mv pie.phar /usr/local/bin/pie
-
 # Install system dependencies
 # Ubuntu/Debian
 sudo apt-get install libprotobuf-c-dev git make gcc
@@ -92,13 +87,17 @@ sudo apt-get install libprotobuf-c-dev git make gcc
 # macOS (with Homebrew)
 brew install protobuf-c
 
-# Install pg_query extension via PIE
-pie install flow-php/pg-query-ext
+# Clone and build pg_query extension
+git clone https://github.com/flow-php/pg-query-ext.git
+cd pg-query-ext/src/extension/pg-query-ext
+make build
+sudo make install
 
-# The extension will be automatically enabled
+# Enable the extension in php.ini
+echo "extension=pg_query.so" >> /path/to/php.ini
 ```
 
-For more information, see: https://packagist.org/packages/flow-php/pg-query-ext
+For more information, see: https://github.com/flow-php/pg-query-ext
 
 ## Usage
 
@@ -326,11 +325,6 @@ vendor/bin/phpunit
 To install `pg_query` for local development:
 
 ```bash
-# Install PIE (if not already installed)
-wget https://github.com/php/pie/releases/latest/download/pie.phar
-chmod +x pie.phar
-sudo mv pie.phar /usr/local/bin/pie
-
 # Install system dependencies
 # Ubuntu/Debian
 sudo apt-get install libprotobuf-c-dev git make gcc
@@ -338,8 +332,14 @@ sudo apt-get install libprotobuf-c-dev git make gcc
 # macOS (with Homebrew)
 brew install protobuf-c
 
-# Install pg_query extension via PIE
-pie install flow-php/pg-query-ext
+# Clone and build pg_query extension
+git clone https://github.com/flow-php/pg-query-ext.git
+cd pg-query-ext/src/extension/pg-query-ext
+make build
+sudo make install
+
+# Enable the extension
+echo "extension=pg_query.so" >> $(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")/pg_query.ini
 ```
 
 ### CI/CD

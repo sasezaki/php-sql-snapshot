@@ -26,7 +26,6 @@ jobs:
         with:
           php-version: ${{ matrix.php-version }}
           extensions: mbstring, json
-          tools: ${{ matrix.pg_query && 'pie' || '' }}
           coverage: none
 
       - name: Install pg_query extension
@@ -39,9 +38,23 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y -qq libprotobuf-c-dev git make gcc
 
-          # Install pg_query extension via PIE
-          echo "Installing pg_query extension via PIE..."
-          sudo pie install flow-php/pg-query-ext
+          # Clone pg_query extension repository
+          echo "Cloning flow-php/pg-query-ext..."
+          git clone --depth 1 https://github.com/flow-php/pg-query-ext.git /tmp/pg-query-ext
+
+          # Build extension (this will also download and build libpg_query)
+          echo "Building pg_query extension..."
+          cd /tmp/pg-query-ext/src/extension/pg-query-ext
+          make build
+
+          # Install extension
+          echo "Installing pg_query extension..."
+          sudo make install
+
+          # Enable extension
+          echo "Enabling extension..."
+          PHP_INI_DIR=$(php --ini | grep "Scan for additional" | sed -e "s|.*:\s*||")
+          echo "extension=pg_query.so" | sudo tee "${PHP_INI_DIR}/pg_query.ini" > /dev/null
 
           # Verify installation
           echo "Verifying installation..."
