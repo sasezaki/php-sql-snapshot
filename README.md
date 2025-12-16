@@ -89,7 +89,7 @@ brew install protobuf-c
 
 # Clone and build pg_query extension
 git clone https://github.com/flow-php/pg-query-ext.git
-cd pg-query-ext/src/extension/pg-query-ext
+cd pg-query-ext
 make build
 sudo make install
 
@@ -334,7 +334,7 @@ brew install protobuf-c
 
 # Clone and build pg_query extension
 git clone https://github.com/flow-php/pg-query-ext.git
-cd pg-query-ext/src/extension/pg-query-ext
+cd pg-query-ext
 make build
 sudo make install
 

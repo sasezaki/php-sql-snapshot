@@ -44,7 +44,7 @@ jobs:
 
           # Build extension (this will also download and build libpg_query)
           echo "Building pg_query extension..."
-          cd /tmp/pg-query-ext/src/extension/pg-query-ext
+          cd /tmp/pg-query-ext
           make build
 
           # Install extension
