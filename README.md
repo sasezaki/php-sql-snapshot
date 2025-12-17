@@ -42,14 +42,40 @@ class MyDatabaseTest extends TestCase
 }
 ```
 
+## Use Cases
+
+Perfect for testing:
+
+- **Query Builders**: Assert that your query builder generates correct SQL
+  ```php
+  $query = $builder->select(['id', 'name'])->from('users')->where('active', 1);
+  $this->assertMySqlEquals("SELECT id, name FROM users WHERE active = 1", $query->toSql());
+  ```
+
+- **ORMs**: Verify ORM-generated queries match expectations
+  ```php
+  $query = User::where('active', true)->where('role', 'admin')->toSql();
+  $this->assertMySqlEquals("SELECT * FROM users WHERE active = 1 AND role = 'admin'", $query);
+  ```
+
+- **Database Migrations**: Ensure migration queries are correct
+  ```php
+  $migration->up();
+  $this->assertMySqlEquals($expectedSchema, $actualSchema);
+  ```
+
+- **Dynamic SQL Generation**: Test SQL assembled from user input or configuration
+- **Code Refactoring**: Ensure refactored query logic produces identical SQL
+
 ## Features
 
 - **Database Agnostic**: Supports MySQL and PostgreSQL
 - **Order Independent**: Ignores column and condition ordering
 - **Format Independent**: Ignores whitespace, newlines, and formatting
-- **Type Safe**: Strongly typed PHP 8.1+ API
+- **Type Safe**: Strongly typed PHP 8.2+ API
 - **PHPUnit Native**: Works seamlessly with PHPUnit assertions
 - **Clear Error Messages**: Detailed diff output when queries don't match
+- **Comprehensive Dialect Support**: JSON functions, CTEs, UNION, subqueries, and more
 
 ## Dialect Support
 
@@ -394,6 +420,86 @@ $actual = "SELECT * FROM (
 $this->assertMySqlEquals($expected, $actual); // ✅ PASSES
 ```
 
+### WITH Clause (Common Table Expressions)
+
+```php
+// Simple CTE
+$expected = "WITH active_users AS (SELECT id, name FROM users WHERE active = 1)
+             SELECT * FROM active_users";
+
+$actual = "WITH active_users AS (SELECT name, id FROM users WHERE active = 1)
+           SELECT * FROM active_users";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// Multiple CTEs
+$expected = "WITH
+               admins AS (SELECT id FROM users WHERE role = 'admin'),
+               editors AS (SELECT id FROM users WHERE role = 'editor')
+             SELECT * FROM admins UNION SELECT * FROM editors";
+
+$actual = "WITH
+             editors AS (SELECT id FROM users WHERE role = 'editor'),
+             admins AS (SELECT id FROM users WHERE role = 'admin')
+           SELECT * FROM editors UNION SELECT * FROM admins";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// Recursive CTE
+$expected = "WITH RECURSIVE numbers AS (
+               SELECT 1 AS n
+               UNION ALL
+               SELECT n + 1 FROM numbers WHERE n < 5
+             )
+             SELECT * FROM numbers";
+
+$actual = "WITH RECURSIVE numbers AS (
+             SELECT 1 AS n
+             UNION ALL
+             SELECT n + 1 FROM numbers WHERE n < 5
+           )
+           SELECT * FROM numbers";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// PostgreSQL MATERIALIZED hint
+$expected = "WITH cte AS MATERIALIZED (SELECT id FROM users)
+             SELECT * FROM cte";
+
+$actual = "WITH cte AS MATERIALIZED (SELECT id FROM users)
+           SELECT * FROM cte";
+
+$this->assertPostgreSqlEquals($expected, $actual); // ✅ PASSES
+```
+
+### JSON Functions
+
+```php
+// MySQL JSON operators
+$expected = "SELECT data->\"$.name\" FROM users WHERE data->>\"$.active\" = 'true'";
+$actual = "SELECT data->\"$.name\" FROM users WHERE data->>\"$.active\" = 'true'";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// MySQL JSON functions
+$expected = "SELECT JSON_EXTRACT(data, \"$.name\"), JSON_OBJECT(\"id\", id) FROM users";
+$actual = "SELECT JSON_OBJECT(\"id\", id), JSON_EXTRACT(data, \"$.name\") FROM users";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES - column order normalized
+
+// PostgreSQL JSONB operators
+$expected = "SELECT data->'name', data#>'{address,city}' FROM users WHERE tags @> '[\"admin\"]'";
+$actual = "SELECT data#>'{address,city}', data->'name' FROM users WHERE tags @> '[\"admin\"]'";
+
+$this->assertPostgreSqlEquals($expected, $actual); // ✅ PASSES
+
+// PostgreSQL JSON functions
+$expected = "SELECT json_agg(name), jsonb_build_object('id', id, 'name', name) FROM users";
+$actual = "SELECT jsonb_build_object('id', id, 'name', name), json_agg(name) FROM users";
+
+$this->assertPostgreSqlEquals($expected, $actual); // ✅ PASSES
+```
+
 ## Error Messages
 
 When queries don't match, you get detailed error messages:
@@ -415,12 +521,21 @@ Differences:
 
 Current limitations (may be addressed in future versions):
 
+- **DDL Statements**: `CREATE`, `ALTER`, `DROP` statements are not supported (focus is on DML: SELECT, INSERT, UPDATE, DELETE)
 - **OR Condition Ordering**: Conditions within OR clauses are NOT reordered (by design, as OR precedence matters)
 - **GROUP BY Ordering**: GROUP BY column order is preserved (not normalized)
-- **Complex Expressions**: Very complex expressions may not normalize perfectly
-- **Database-Specific Syntax**: Each parser supports only its database's syntax
 - **JOIN Normalization**: JOIN order is not currently normalized
-- **Function Calls**: Function call normalization is basic
+- **Complex Expressions**: Very complex expressions may not normalize perfectly
+- **Nested UNION in Subqueries**: UNION inside subqueries requires recursive parsing (future enhancement)
+
+**What IS supported:**
+- SELECT, INSERT, UPDATE, DELETE statements
+- WITH clauses (CTEs) including RECURSIVE and MATERIALIZED
+- UNION and UNION ALL with query reordering
+- JSON functions and operators (MySQL and PostgreSQL)
+- Subqueries in FROM, WHERE, and other clauses
+- Complex WHERE conditions with AND/OR logic
+- All standard SQL aggregate functions and operators
 
 ## Architecture
 
@@ -444,9 +559,15 @@ vendor/bin/phpunit
 
 The GitHub Actions workflow runs tests across multiple PHP versions:
 
-- **PHP 8.2, 8.3, 8.4, 8.5**: Full test suite including both MySQL and PostgreSQL tests (152 tests)
+- **PHP 8.2, 8.3, 8.4, 8.5**: Full test suite including both MySQL and PostgreSQL tests (301 tests, 422 assertions)
 
 This ensures the library works correctly across all supported PHP versions.
+
+**Test Coverage:**
+- Parser tests (MySQL/PostgreSQL dialect features, JSON, WITH, UNION)
+- Normalizer tests (column/condition ordering, AST normalization)
+- Comparator tests (semantic comparison, diff generation)
+- Integration tests (real-world complex queries)
 
 **Total CI jobs**: 4 (PHP versions) + PHPStan + PHP CS Fixer = 6 jobs
 
