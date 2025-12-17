@@ -5,3 +5,8 @@
 /.vscode/
 *.log
 .DS_Store
+
+# Debug scripts
+/debug_*.php
+/test_*.php
+!/tests/
