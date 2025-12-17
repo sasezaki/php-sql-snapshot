@@ -51,6 +51,74 @@ class MyDatabaseTest extends TestCase
 - **PHPUnit Native**: Works seamlessly with PHPUnit assertions
 - **Clear Error Messages**: Detailed diff output when queries don't match
 
+## Dialect Support
+
+This library supports both standard SQL and database-specific dialect features.
+
+### MySQL Dialect Features
+
+| Feature | Status | Example |
+|---------|--------|---------|
+| Backtick identifiers | ✅ Supported | `` SELECT `id` FROM `users` `` |
+| `LIMIT offset, count` | ✅ Supported | `LIMIT 10, 20` |
+| `IF()` function | ✅ Supported | `IF(active = 1, "yes", "no")` |
+| `IFNULL()` function | ✅ Supported | `IFNULL(name, "unknown")` |
+| `GROUP_CONCAT()` | ✅ Supported | `GROUP_CONCAT(name)` |
+| `DATE_FORMAT()` | ✅ Supported | `DATE_FORMAT(created_at, "%Y-%m-%d")` |
+| `CONCAT_WS()` | ✅ Supported | `CONCAT_WS("-", first_name, last_name)` |
+| `ON DUPLICATE KEY UPDATE` | ✅ Supported | `INSERT ... ON DUPLICATE KEY UPDATE` |
+| JSON functions (`JSON_EXTRACT`, `JSON_OBJECT`, etc.) | ✅ Supported | `JSON_EXTRACT(data, "$.name")` |
+| JSON operators (`->`, `->>`) | ✅ Supported | `data->"$.name"`, `data->>"$.name"` |
+| `WITH` clause (CTE) | ✅ Supported | `WITH cte AS (SELECT ...) SELECT * FROM cte` |
+| `WITH RECURSIVE` | ✅ Supported | `WITH RECURSIVE cte AS (...)` |
+| `REPLACE INTO` | ❌ Not supported | - |
+| DDL statements (CREATE, ALTER, etc.) | ❌ Not supported | - |
+
+### PostgreSQL Dialect Features
+
+| Feature | Status | Example |
+|---------|--------|---------|
+| Double quote identifiers | ✅ Supported | `SELECT "id" FROM "users"` |
+| `RETURNING` clause | ✅ Supported | `INSERT ... RETURNING id` |
+| `DISTINCT ON` | ✅ Supported | `DISTINCT ON (category)` |
+| `::` cast operator | ✅ Supported | `id::text` |
+| `ILIKE` operator | ✅ Supported | `name ILIKE '%test%'` |
+| `\|\|` concatenation | ✅ Supported | `first_name \|\| ' ' \|\| last_name` |
+| Regex operators (`~`, `~*`, `!~`, `!~*`) | ✅ Supported | `name ~ '^[A-Z]'` |
+| Array literals | ✅ Supported | `ARRAY[1, 2, 3]` |
+| Array subscript | ✅ Supported | `tags[1]` |
+| JSON/JSONB operators (`->`, `->>`, `#>`, `#>>`) | ✅ Supported | `data->'name'`, `data#>'{address,city}'` |
+| JSON/JSONB functions (`json_agg`, `jsonb_build_object`, etc.) | ✅ Supported | `jsonb_build_object('id', id)` |
+| JSON operators (`@>`, `?`, `?\|`, `?&`) | ✅ Supported | `tags @> '["admin"]'`, `data ? 'name'` |
+| `WITH` clause (CTE) | ✅ Supported | `WITH cte AS (SELECT ...) SELECT * FROM cte` |
+| `WITH RECURSIVE` | ✅ Supported | `WITH RECURSIVE cte AS (...)` |
+| `WITH ... MATERIALIZED` | ✅ Supported | `WITH cte AS MATERIALIZED (...)` |
+| `WITH ... NOT MATERIALIZED` | ✅ Supported | `WITH cte AS NOT MATERIALIZED (...)` |
+| DDL statements (CREATE, ALTER, etc.) | ❌ Not supported | - |
+
+### Common SQL Features
+
+| Feature | MySQL | PostgreSQL | Example |
+|---------|-------|------------|---------|
+| `LIMIT ... OFFSET` | ✅ | ✅ | `LIMIT 10 OFFSET 20` |
+| Boolean literals | ✅ | ✅ | `WHERE active = true` |
+| `IS NULL` / `IS NOT NULL` | ✅ | ✅ | `WHERE deleted_at IS NULL` |
+| `IN` / `NOT IN` | ✅ | ✅ | `WHERE role IN ('admin', 'editor')` |
+| `BETWEEN` / `NOT BETWEEN` | ✅ | ✅ | `WHERE age BETWEEN 18 AND 65` |
+| `LIKE` / `NOT LIKE` | ✅ | ✅ | `WHERE name LIKE '%test%'` |
+| `CASE WHEN` | ✅ | ✅ | `CASE WHEN active = 1 THEN 'yes' END` |
+| JOINs (INNER, LEFT, RIGHT) | ✅ | ✅ | `FROM users u JOIN orders o ON ...` |
+| Aggregate functions | ✅ | ✅ | `COUNT(*), MAX(), MIN(), AVG(), SUM()` |
+| `HAVING` clause | ✅ | ✅ | `GROUP BY role HAVING COUNT(*) > 5` |
+| `UNION` / `UNION ALL` | ✅ | ✅ | `SELECT ... UNION SELECT ...` |
+| Subqueries / Nested queries | ✅ | ✅ | `FROM (SELECT ...) AS sub`, `WHERE id IN (SELECT ...)` |
+| `WITH` clause (CTE) | ✅ | ✅ | `WITH cte AS (SELECT ...) SELECT * FROM cte` |
+| `WITH RECURSIVE` | ✅ | ✅ | `WITH RECURSIVE cte AS (...) SELECT * FROM cte` |
+
+### Parser Architecture
+
+The library uses [greenlion/php-sql-parser](https://github.com/greenlion/PHP-SQL-Parser) for both MySQL and PostgreSQL, which supports standard SQL syntax. Database-specific parsers are kept separate to allow for future enhancements of dialect-specific features.
+
 ## ⚠️ Security Warning
 
 **This library is designed for TESTING PURPOSES ONLY.**
@@ -248,6 +316,84 @@ $actual   = "SELECT id FROM users WHERE age > 21";
 $this->assertMySqlEquals($expected, $actual); // ❌ FAILS with clear diff
 ```
 
+### UNION Queries
+
+```php
+// UNION with reordered columns
+$expected = "SELECT id, name FROM users
+             UNION
+             SELECT id, name FROM admins";
+
+$actual = "SELECT name, id FROM users
+           UNION
+           SELECT name, id FROM admins";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// UNION ALL with WHERE clause reordering
+$expected = "SELECT id FROM users WHERE active = 1 AND role = 'admin'
+             UNION ALL
+             SELECT id FROM admins WHERE active = 1 AND role = 'admin'";
+
+$actual = "SELECT id FROM users WHERE role = 'admin' AND active = 1
+           UNION ALL
+           SELECT id FROM admins WHERE role = 'admin' AND active = 1";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// UNION with different query order
+$expected = "SELECT id FROM users
+             UNION SELECT id FROM admins
+             UNION SELECT id FROM moderators";
+
+$actual = "SELECT id FROM moderators
+           UNION SELECT id FROM users
+           UNION SELECT id FROM admins";
+
+// ✅ PASSES - UNION queries are automatically sorted for comparison
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// UNION with ORDER BY and LIMIT
+$expected = "SELECT id FROM users UNION SELECT id FROM admins ORDER BY id LIMIT 10";
+$actual = "SELECT id FROM users UNION SELECT id FROM admins ORDER BY id LIMIT 10";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+```
+
+### Nested / Subqueries
+
+```php
+// Nested subquery in FROM clause
+$expected = "SELECT * FROM (SELECT id, name FROM users WHERE active = 1) AS active_users";
+$actual = "SELECT * FROM (SELECT name, id FROM users WHERE active = 1) AS active_users";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// Nested subquery in WHERE clause
+$expected = "SELECT id FROM users
+             WHERE id IN (SELECT user_id FROM orders WHERE total > 100)";
+
+$actual = "SELECT id FROM users
+           WHERE id IN (SELECT user_id FROM orders WHERE total > 100)";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+
+// Double nested subqueries
+$expected = "SELECT * FROM (
+                 SELECT * FROM (
+                     SELECT id FROM users WHERE active = 1
+                 ) AS inner_sub
+             ) AS outer_sub";
+
+$actual = "SELECT * FROM (
+               SELECT * FROM (
+                   SELECT id FROM users WHERE active = 1
+               ) AS inner_sub
+           ) AS outer_sub";
+
+$this->assertMySqlEquals($expected, $actual); // ✅ PASSES
+```
+
 ## Error Messages
 
 When queries don't match, you get detailed error messages:
@@ -275,7 +421,6 @@ Current limitations (may be addressed in future versions):
 - **Database-Specific Syntax**: Each parser supports only its database's syntax
 - **JOIN Normalization**: JOIN order is not currently normalized
 - **Function Calls**: Function call normalization is basic
-- **Subquery Handling**: Subqueries have limited normalization support
 
 ## Architecture
 

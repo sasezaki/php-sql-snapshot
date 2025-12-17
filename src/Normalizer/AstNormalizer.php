@@ -25,6 +25,28 @@ class AstNormalizer
     {
         $normalized = $ast;
 
+        // Handle UNION queries - normalize each query separately
+        if (isset($normalized['type']) && in_array($normalized['type'], ['UNION', 'UNION ALL'], true)) {
+            if (isset($normalized['queries']) && is_array($normalized['queries'])) {
+                // Normalize each query
+                $normalized['queries'] = array_map(
+                    fn (array $query) => $this->normalize($query),
+                    $normalized['queries'],
+                );
+
+                // Sort UNION queries for consistent comparison
+                // This allows queries to be in any order while still matching
+                $this->sortUnionQueries($normalized['queries']);
+            }
+
+            // Normalize top-level ORDER BY and LIMIT if present
+            if (isset($normalized['orderBy']) && is_array($normalized['orderBy'])) {
+                $normalized['orderBy'] = $this->normalizeOrderByClause($normalized['orderBy']);
+            }
+
+            return $normalized;
+        }
+
         // Normalize SELECT clause
         if (isset($normalized['select']) && is_array($normalized['select'])) {
             $normalized['select'] = $this->normalizeSelectClause($normalized['select']);
@@ -329,5 +351,34 @@ class AstNormalizer
     private function serializeNode(array $node): string
     {
         return json_encode($node, JSON_THROW_ON_ERROR);
+    }
+
+    /**
+     * Sort UNION queries for consistent comparison.
+     *
+     * Sorts queries by their serialized representation to allow
+     * UNION queries to be compared regardless of order.
+     *
+     * @param array<int, array<string, mixed>> &$queries Array of queries (passed by reference)
+     */
+    private function sortUnionQueries(array &$queries): void
+    {
+        // Create array of queries with their serialized versions for sorting
+        $queriesWithHashes = array_map(
+            fn (array $query) => [
+                'query' => $query,
+                'hash' => $this->serializeNode($query),
+            ],
+            $queries,
+        );
+
+        // Sort by hash
+        usort($queriesWithHashes, fn ($a, $b) => strcmp($a['hash'], $b['hash']));
+
+        // Extract sorted queries
+        $queries = array_map(
+            fn (array $item) => $item['query'],
+            $queriesWithHashes,
+        );
     }
 }

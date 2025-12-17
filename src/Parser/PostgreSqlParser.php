@@ -10,6 +10,7 @@ use PhpSqlSnapshot\Exception\ParseException;
 class PostgreSqlParser implements ParserInterface
 {
     private PHPSQLParser $parser;
+    private string $originalSql = '';
 
     public function __construct()
     {
@@ -19,6 +20,7 @@ class PostgreSqlParser implements ParserInterface
     public function parse(string $sql): array
     {
         try {
+            $this->originalSql = $sql;
             $parsed = $this->parser->parse($sql);
 
             if (!is_array($parsed) || empty($parsed)) {
@@ -40,6 +42,66 @@ class PostgreSqlParser implements ParserInterface
     private function convertToUnifiedAst(array $parsed): array
     {
         $result = [];
+
+        // Handle WITH clause (CTE)
+        if (isset($parsed['WITH']) && is_array($parsed['WITH'])) {
+            $result['with'] = $this->convertWithClause($parsed['WITH']);
+        }
+
+        // Handle UNION queries
+        if (isset($parsed['UNION']) || isset($parsed['UNION ALL'])) {
+            $unionType = isset($parsed['UNION ALL']) ? 'UNION ALL' : 'UNION';
+            $queries = $parsed[$unionType] ?? [];
+
+            if (!is_array($queries)) {
+                throw new ParseException('Invalid UNION structure');
+            }
+
+            $result['type'] = $unionType;
+            $result['queries'] = [];
+
+            // Extract ORDER BY from parser quirk (stored in key '0')
+            $topLevelOrder = null;
+            if (isset($parsed['0']['ORDER']) && is_array($parsed['0']['ORDER'])) {
+                $topLevelOrder = $parsed['0']['ORDER'];
+            }
+
+            // Extract LIMIT - can be in key '0' (with ORDER BY) or in last query
+            $topLevelLimit = null;
+            if (isset($parsed['0']['LIMIT']) && is_array($parsed['0']['LIMIT'])) {
+                $topLevelLimit = $parsed['0']['LIMIT'];
+            } else {
+                $lastQueryIndex = count($queries) - 1;
+                if (isset($queries[$lastQueryIndex]['LIMIT']) && is_array($queries[$lastQueryIndex]['LIMIT'])) {
+                    $topLevelLimit = $queries[$lastQueryIndex]['LIMIT'];
+                    // Remove LIMIT from last query as it belongs to UNION level
+                    unset($queries[$lastQueryIndex]['LIMIT']);
+                }
+            }
+
+            foreach ($queries as $query) {
+                if (!is_array($query)) {
+                    throw new ParseException('Invalid UNION query structure');
+                }
+                $result['queries'][] = $this->convertToUnifiedAst($query);
+            }
+
+            // Add ORDER BY at UNION level if found
+            if ($topLevelOrder !== null) {
+                $result['orderBy'] = $this->convertOrderByClause($topLevelOrder);
+            } elseif (isset($parsed['ORDER']) && is_array($parsed['ORDER'])) {
+                $result['orderBy'] = $this->convertOrderByClause($parsed['ORDER']);
+            }
+
+            // Add LIMIT at UNION level if found
+            if ($topLevelLimit !== null) {
+                $result['limit'] = $this->convertLimitClause($topLevelLimit);
+            } elseif (isset($parsed['LIMIT']) && is_array($parsed['LIMIT'])) {
+                $result['limit'] = $this->convertLimitClause($parsed['LIMIT']);
+            }
+
+            return $result;
+        }
 
         // Determine query type
         if (isset($parsed['SELECT'])) {
@@ -318,6 +380,18 @@ class PostgreSqlParser implements ParserInterface
     {
         $result = [];
 
+        // Handle UNION LIMIT format: ['offset' => '', 'rowcount' => '10']
+        if (isset($limit['rowcount'])) {
+            $result[] = [
+                'type' => 'limit',
+                'value' => $limit['rowcount'],
+                'offset' => $limit['offset'] ?? '',
+            ];
+
+            return $result;
+        }
+
+        // Handle standard LIMIT format: array of items
         foreach ($limit as $item) {
             $node = [
                 'type' => 'limit',
@@ -384,5 +458,86 @@ class PostgreSqlParser implements ParserInterface
         }
 
         return 'unknown';
+    }
+
+    /**
+     * Convert WITH clause (Common Table Expression).
+     *
+     * @param array<int, array<string, mixed>> $with
+     * @return array<int, array<string, mixed>>
+     */
+    private function convertWithClause(array $with): array
+    {
+        $result = [];
+
+        foreach ($with as $cte) {
+            if (!is_array($cte) || !isset($cte['sub_tree']) || !is_array($cte['sub_tree'])) {
+                continue;
+            }
+
+            $cteData = [
+                'type' => 'cte',
+                'name' => '',
+                'query' => [],
+                'materialized' => null,
+            ];
+
+            $cteName = '';
+            $hasMaterialized = false;
+            $hasNotMaterialized = false;
+
+            // Extract CTE name and detect MATERIALIZED keyword
+            foreach ($cte['sub_tree'] as $item) {
+                if (!is_array($item)) {
+                    continue;
+                }
+
+                if (isset($item['expr_type']) && $item['expr_type'] === 'temporary-table' && isset($item['name'])) {
+                    $cteData['name'] = $item['name'];
+                    $cteName = $item['name'];
+                }
+
+                // Check if this is a bracket_expression with MATERIALIZED or NOT
+                if (isset($item['expr_type']) && $item['expr_type'] === 'bracket_expression') {
+                    $baseExpr = $item['base_expr'] ?? '';
+
+                    if ($baseExpr === 'MATERIALIZED') {
+                        $hasMaterialized = true;
+                    } elseif ($baseExpr === 'NOT') {
+                        $hasNotMaterialized = true;
+                    } elseif (isset($item['sub_tree']) && is_array($item['sub_tree'])) {
+                        // Standard case: bracket contains the query
+                        $cteData['query'] = $this->convertToUnifiedAst($item['sub_tree']);
+                    }
+                }
+            }
+
+            // Handle MATERIALIZED case - parser doesn't capture the query, so extract from original SQL
+            if (($hasMaterialized || $hasNotMaterialized) && empty($cteData['query']) && !empty($cteName)) {
+                $keyword = $hasNotMaterialized ? 'NOT\s+MATERIALIZED' : 'MATERIALIZED';
+                // Extract the CTE query from original SQL
+                // Pattern: WITH ctename AS [NOT] MATERIALIZED (query) [rest]
+                $pattern = '/\b' . preg_quote($cteName, '/') . '\s+AS\s+' . $keyword . '\s*\(((?:[^()]|\((?:[^()]|\([^()]*\))*\))*)\)/is';
+
+                if (preg_match($pattern, $this->originalSql, $matches)) {
+                    $queryStr = $matches[1];
+                    // Parse the extracted query
+                    try {
+                        $subParsed = $this->parser->parse($queryStr);
+                        if (is_array($subParsed) && !empty($subParsed)) {
+                            $cteData['query'] = $this->convertToUnifiedAst($subParsed);
+                        }
+                    } catch (\Exception $e) {
+                        // If parsing fails, keep empty query
+                    }
+                }
+
+                $cteData['materialized'] = $hasMaterialized ? 'MATERIALIZED' : 'NOT MATERIALIZED';
+            }
+
+            $result[] = $cteData;
+        }
+
+        return $result;
     }
 }

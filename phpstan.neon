@@ -14,5 +14,28 @@ parameters:
           paths:
               - tests/Parser/MySqlParserTest.php
               - tests/Parser/PostgreSqlParserTest.php
+              - tests/Parser/MySqlDialectTest.php
+              - tests/Parser/PostgreSqlDialectTest.php
         - message: '#Cannot call method parse\(\) on .*\|null#'
           path: tests/Parser/PostgreSqlParserTest.php
+        # Parser quirks - PHPSQLParser uses numeric string keys like '0'
+        - message: '#Offset .0. on array.* in isset\(\) does not exist#'
+          paths:
+              - src/Parser/MySqlParser.php
+              - src/Parser/PostgreSqlParser.php
+        - message: '#Result of && is always false#'
+          paths:
+              - src/Parser/MySqlParser.php
+              - src/Parser/PostgreSqlParser.php
+        - message: '#Offset .rowcount. on array.* in isset\(\) does not exist#'
+          paths:
+              - src/Parser/MySqlParser.php
+              - src/Parser/PostgreSqlParser.php
+        - message: '#Strict comparison using !== between null and null will always evaluate to false#'
+          paths:
+              - src/Parser/MySqlParser.php
+              - src/Parser/PostgreSqlParser.php
+        - message: '#Offset .offset. on \*NEVER\* on left side of \?\? always exists and is not nullable#'
+          paths:
+              - src/Parser/MySqlParser.php
+              - src/Parser/PostgreSqlParser.php
