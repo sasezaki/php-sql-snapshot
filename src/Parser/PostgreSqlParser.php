@@ -10,6 +10,7 @@ use PhpSqlSnapshot\Exception\ParseException;
 class PostgreSqlParser implements ParserInterface
 {
     private PHPSQLParser $parser;
+
     private string $originalSql = '';
 
     public function __construct()
@@ -521,6 +522,7 @@ class PostgreSqlParser implements ParserInterface
 
                 if (preg_match($pattern, $this->originalSql, $matches)) {
                     $queryStr = $matches[1];
+
                     // Parse the extracted query
                     try {
                         $subParsed = $this->parser->parse($queryStr);
