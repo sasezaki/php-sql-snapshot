@@ -42,31 +42,6 @@ class MyDatabaseTest extends TestCase
 }
 ```
 
-## Use Cases
-
-Perfect for testing:
-
-- **Query Builders**: Assert that your query builder generates correct SQL
-  ```php
-  $query = $builder->select(['id', 'name'])->from('users')->where('active', 1);
-  $this->assertMySqlEquals("SELECT id, name FROM users WHERE active = 1", $query->toSql());
-  ```
-
-- **ORMs**: Verify ORM-generated queries match expectations
-  ```php
-  $query = User::where('active', true)->where('role', 'admin')->toSql();
-  $this->assertMySqlEquals("SELECT * FROM users WHERE active = 1 AND role = 'admin'", $query);
-  ```
-
-- **Database Migrations**: Ensure migration queries are correct
-  ```php
-  $migration->up();
-  $this->assertMySqlEquals($expectedSchema, $actualSchema);
-  ```
-
-- **Dynamic SQL Generation**: Test SQL assembled from user input or configuration
-- **Code Refactoring**: Ensure refactored query logic produces identical SQL
-
 ## Features
 
 - **Database Agnostic**: Supports MySQL and PostgreSQL
@@ -76,6 +51,101 @@ Perfect for testing:
 - **PHPUnit Native**: Works seamlessly with PHPUnit assertions
 - **Clear Error Messages**: Detailed diff output when queries don't match
 - **Comprehensive Dialect Support**: JSON functions, CTEs, UNION, subqueries, and more
+
+## Requirements
+
+- PHP 8.2 or higher (tested on 8.2, 8.3, 8.4, 8.5)
+- PHPUnit 10.0 or higher
+
+## Installation
+
+Install via Composer:
+
+```bash
+composer require --dev fuwasegu/php-sql-snapshot
+```
+
+## Usage
+
+### Basic Usage
+
+```php
+<?php
+use PHPUnit\Framework\TestCase;
+use PhpSqlSnapshot\PHPUnit\SqlAssertionTrait;
+
+class MyDatabaseTest extends TestCase
+{
+    use SqlAssertionTrait;
+
+    public function testMySqlQuery(): void
+    {
+        $expected = "SELECT id, name FROM users WHERE active = 1";
+        $actual = "SELECT name, id FROM users WHERE active = 1";
+
+        $this->assertMySqlEquals($expected, $actual);
+    }
+
+    public function testPostgreSqlQuery(): void
+    {
+        $expected = "SELECT id, name FROM users WHERE active = true";
+        $actual = "SELECT name, id FROM users WHERE active = true";
+
+        $this->assertPostgreSqlEquals($expected, $actual);
+    }
+
+    public function testWithCustomMessage(): void
+    {
+        $expected = "SELECT * FROM users";
+        $actual = "SELECT id, name FROM users";
+
+        $this->assertMySqlEquals(
+            $expected,
+            $actual,
+            'Query generation failed for user list'
+        );
+    }
+}
+```
+
+### Available Assertions
+
+#### `assertSqlEquals(string $expected, string $actual, string $databaseType, string $message = '')`
+
+Generic SQL assertion that requires specifying the database type:
+
+```php
+$this->assertSqlEquals($expected, $actual, 'mysql');
+$this->assertSqlEquals($expected, $actual, 'postgresql');
+```
+
+#### `assertMySqlEquals(string $expected, string $actual, string $message = '')`
+
+MySQL-specific assertion:
+
+```php
+$this->assertMySqlEquals($expected, $actual);
+$this->assertMySqlEquals($expected, $actual, 'Custom failure message');
+```
+
+#### `assertPostgreSqlEquals(string $expected, string $actual, string $message = '')`
+
+PostgreSQL-specific assertion:
+
+```php
+$this->assertPostgreSqlEquals($expected, $actual);
+$this->assertPostgreSqlEquals($expected, $actual, 'Custom failure message');
+```
+
+## Use Cases
+
+Perfect for testing:
+
+- **Query Builders**: Assert that your query builder generates correct SQL
+- **ORMs**: Verify ORM-generated queries match expectations
+- **Database Migrations**: Ensure migration queries are correct
+- **Dynamic SQL Generation**: Test SQL assembled from user input or configuration
+- **Code Refactoring**: Ensure refactored query logic produces identical SQL
 
 ## Dialect Support
 
@@ -150,95 +220,10 @@ The library uses [greenlion/php-sql-parser](https://github.com/greenlion/PHP-SQL
 **This library is designed for TESTING PURPOSES ONLY.**
 
 - **DO NOT** use it to validate or sanitize user input in production code
-- **DO NOT** use it as a SQL injection防 prevention mechanism
+- **DO NOT** use it as a SQL injection prevention mechanism
 - **DO NOT** pass untrusted user input directly to the parsers
 
 This library parses SQL queries for comparison in automated tests. It is not designed for security-critical operations.
-
-## Requirements
-
-- PHP 8.2 or higher (tested on 8.2, 8.3, 8.4, 8.5)
-- PHPUnit 10.0 or higher
-
-## Installation
-
-Install via Composer:
-
-```bash
-composer require --dev php-sql-snapshot/php-sql-snapshot
-```
-
-## Usage
-
-### Basic Usage
-
-```php
-<?php
-use PHPUnit\Framework\TestCase;
-use PhpSqlSnapshot\PHPUnit\SqlAssertionTrait;
-
-class MyDatabaseTest extends TestCase
-{
-    use SqlAssertionTrait;
-
-    public function testMySqlQuery(): void
-    {
-        $expected = "SELECT id, name FROM users WHERE active = 1";
-        $actual = "SELECT name, id FROM users WHERE active = 1";
-
-        $this->assertMySqlEquals($expected, $actual);
-    }
-
-    public function testPostgreSqlQuery(): void
-    {
-        $expected = "SELECT id, name FROM users WHERE active = true";
-        $actual = "SELECT name, id FROM users WHERE active = true";
-
-        $this->assertPostgreSqlEquals($expected, $actual);
-    }
-
-    public function testWithCustomMessage(): void
-    {
-        $expected = "SELECT * FROM users";
-        $actual = "SELECT id, name FROM users";
-
-        $this->assertMySqlEquals(
-            $expected,
-            $actual,
-            'Query generation failed for user list'
-        );
-    }
-}
-```
-
-### Available Assertions
-
-#### `assertSqlEquals(string $expected, string $actual, string $databaseType, string $message = '')`
-
-Generic SQL assertion that requires specifying the database type:
-
-```php
-$this->assertSqlEquals($expected, $actual, 'mysql');
-$this->assertSqlEquals($expected, $actual, 'postgresql');
-```
-
-#### `assertMySqlEquals(string $expected, string $actual, string $message = '')`
-
-MySQL-specific assertion:
-
-```php
-$this->assertMySqlEquals($expected, $actual);
-$this->assertMySqlEquals($expected, $actual, 'Custom failure message');
-```
-
-#### `assertPostgreSqlEquals(string $expected, string $actual, string $message = '')`
-
-PostgreSQL-specific assertion:
-
-```php
-$this->assertPostgreSqlEquals($expected, $actual);
-$this->assertPostgreSqlEquals($expected, $actual, 'Custom failure message');
-```
 
 ## What Gets Normalized?
 

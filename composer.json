@@ -1,5 +1,5 @@
 {
-    "name": "php-sql-snapshot/php-sql-snapshot",
+    "name": "fuwasegu/php-sql-snapshot",
     "description": "PHPUnit extension for testing SQL queries using AST comparison instead of string comparison",
     "type": "library",
     "keywords": ["phpunit", "sql", "ast", "testing", "mysql", "postgresql"],
